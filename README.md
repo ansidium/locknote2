@@ -1,67 +1,67 @@
 # LockNote 2
 
-**One encrypted note, one Windows executable.** Keep a private journal, a recovery checklist or a few lines of Markdown on a drive you control. The editor travels with the note.
+**One encrypted note, one Windows EXE.** Open the file with your password and edit Markdown offline. The editor travels with the note.
 
-[Download x64](https://github.com/ansidium/locknote2/releases/download/v2.2.0/LockNote-2.2.0-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.2.0/LockNote-2.2.0-x86.zip) · [Checksums](https://github.com/ansidium/locknote2/releases/download/v2.2.0/SHA256SUMS.txt) · [Русский](README.ru.md) · [Changes](CHANGELOG.md)
+[Release 2.3.0](https://github.com/ansidium/locknote2/releases/tag/v2.3.0) · [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.3.0/LockNote-2.3.0-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.3.0/LockNote-2.3.0-x86.zip) · [SHA256SUMS.txt](https://github.com/ansidium/locknote2/releases/download/v2.3.0/SHA256SUMS.txt) · [Русский](README.ru.md)
 
-The downloads above are **2.2.0**. Build `main` to try the **2.3.0** editor and encrypted crash recovery shown below.
+**Never overwrite an EXE that contains a note.** To upgrade, use **Ctrl+Shift+S** in your old copy to save an encrypted `.ln2` if supported. Open it in 2.3.0 with **Ctrl+O** and save a new `.exe` copy. Keep the original until you’ve checked the new file.
 
-![A checklist with Markdown visible on the line being edited](docs/markdown-en.png)
+![Editing a Markdown travel checklist in LockNote 2](docs/markdown-en.png)
 
 ## Your first note
 
-1. Extract the ZIP. Keep a clean copy of `LockNote2.exe` for new notes.
-2. Copy the EXE into a writable folder and give it a neutral name. The filename is visible to others.
-3. Open it, write a note and press **Ctrl+S**. Choose a unique password and confirm it. Closing with unsaved edits also offers to save.
-4. Close the window and reopen that same EXE to check your password. Back up the entire file.
+1. Extract the ZIP and keep a blank `LockNote2.exe` for future notes.
+2. Copy the EXE into a writable folder. Pick a neutral filename because anyone can see it.
+3. Open the copy, type a note and press **Ctrl+S**. Choose a unique password and confirm it. **There is no password reset.**
+4. Close and reopen the same EXE to check your password. Back up the entire file.
 
-**Updating an existing note?** Keep the old EXE. Replacing it with a new download erases the note. For a trusted old copy, open it with its password and transfer the text to a new blank EXE. Verify the new copy before retiring the old one. A forgotten password cannot be reset.
+![Setting and confirming a password for a new note](docs/password-en.png)
 
 ## Editing
 
+Markdown appears as you type. Move the caret to a line or select text to see its markup. LockNote saves the original Markdown, displays image descriptions and treats HTML as text. It never fetches linked content.
+
 | Action | Shortcut |
 | --- | --- |
-| Save the current document | Ctrl+S |
-| Save a copy as `.ln2`, `.exe`, `.txt` or `.md` | Ctrl+Shift+S |
-| Open a separate encrypted `.ln2` document | Ctrl+O |
-| Bold or italic | Ctrl+B or Ctrl+I |
-| Find and replace | Ctrl+F or Ctrl+H |
-| Next or previous result | F3 or Shift+F3 |
-| Search commands | Ctrl+Shift+P |
+| Save the current note | Ctrl+S |
+| Save a copy and keep editing the original | Ctrl+Shift+S |
+| Open an encrypted `.ln2` in another window | Ctrl+O |
+| Toggle bold or italic in the editor | Ctrl+B or Ctrl+I |
+| Undo | Ctrl+Z |
+| Find or replace | Ctrl+F or Ctrl+H |
+| Next or previous match | F3 or Shift+F3 |
+| Next or previous match in the search field | Enter or Shift+Enter |
+| Open the command palette | Ctrl+Shift+P |
 
-Markdown appears as you type. Move the caret into a line or select text to reveal its punctuation. Headings, emphasis, lists, tasks, quotes, code, highlights and link labels stay in the same editor. The saved note retains the Markdown source. HTML stays inert and images use their descriptions. No external resources are fetched. Large or complex notes fall back to plain text above 1,048,576 UTF-16 units, 8,192 formatting ranges or the nesting limit.
+In the palette, type to filter and use ↑, ↓, Page Up or Page Down to select a command. Press Enter to run it or Esc to close. Tab and Shift+Tab move between controls.
 
-Drop `.txt` or `.md` files onto the editor to create encrypted EXE copies beside the originals. Import accepts UTF-8 with or without a BOM and UTF-16 LE or BE with a BOM. For unmarked input that fails UTF-8 validation it tries the Windows system code page. Check the result before deleting any original. Text and Markdown exports are **unencrypted UTF-8**.
+- **Copies.** Choose `.ln2` for a separate encrypted document or `.exe` to include the editor. Exports to `.txt` and `.md` are **unencrypted UTF-8**.
+- **Import.** Drop `.txt` or `.md` files onto the editor to create encrypted EXE copies beside the originals. The originals remain unencrypted. LockNote reads UTF-8 and BOM-marked UTF-16. If a file without a BOM fails UTF-8 validation, it tries the Windows system code page.
+- **Limits.** Both the UTF-8 text and any imported source file must fit within 64 MiB. The editor shows plain text if a note exceeds 1,048,576 UTF-16 code units, 8,192 formatting ranges or the nesting limit.
 
-## After a crash
+## Saving and recovery
 
-Press **Ctrl+S** once to protect a new note. Until the first successful password-protected save, edits exist only in memory. For a protected EXE or `.ln2`, LockNote starts a background checkpoint about 2.5 seconds after an edit. It writes an encrypted `<filename>.recovery.ln2` next to the note. The latest keystrokes may be missing if the process stops before the write completes.
+**Save the current note with Ctrl+S first.** A new note has no automatic recovery until its first successful password-protected save. About 2.5 seconds after an edit, LockNote starts writing an encrypted draft beside the original, for example `Trip.exe.recovery.ln2`. The original stays unchanged. Edits made since the last completed draft can be lost. Draft metadata counts toward the 64 MiB limit.
 
-Reopen the original file and enter its last saved password. **Yes** restores the draft as unsaved edits. Review them and press **Ctrl+S** to commit. **No** deletes the verified draft and opens the saved version. **Cancel** exits with both copies intact. A successful save or explicit discard retires the draft.
+After a crash, reopen the original file with its last saved password. **Yes** restores the draft as unsaved edits. Review them and press **Ctrl+S**. **No** discards the verified draft. **Cancel** leaves both files intact.
 
-If recovery reports a conflict, keep both files. LockNote leaves the unexpected draft alone. Save an encrypted copy elsewhere before resolving the conflict. A checkpoint cannot replace a backup.
+If a save fails, keep the editor open and save an encrypted copy elsewhere. If recovery reports a conflict, keep both files. An interrupted EXE save can leave an older `LNT*.tmp` copy that still opens with the previous password.
 
-## Storage and trust
-
-The default save writes an encrypted sibling file, reads it back and verifies the recovered text before replacing the EXE. Windows can keep the earlier executable image open until the process exits. A crash or interrupted cleanup can leave an `LNT*.tmp` file beside the note. Treat it as sensitive, especially after changing the password. It may still open with the earlier password.
-
-The separate `.ln2` format lets you keep the editor and document apart. This fork reads an upstream Release payload in its compatibility suite. It does not update old executable notes in place or run imported executables.
-
-Read the [security notes](SECURITY.md) before storing private data. This independent fork of [Steganos LockNote](https://github.com/steganos-oss/locknote2) distributes unsigned Windows builds.
+This independent fork of [Steganos LockNote](https://github.com/steganos-oss/locknote2) ships unsigned builds. Only run EXEs you trust. The checksums cover the original ZIPs. See [Security](SECURITY.md) and [Changes](CHANGELOG.md).
 
 ## Build from source
 
-On Windows 10 or 11, install Git, PowerShell 7 and Visual Studio 2022 Community or newer. Select **Desktop development with C++**, the x86/x64 MSVC tools, ATL, Windows SDK and vcpkg. No separate crypto or Markdown SDK setup is needed.
+On Windows 10 or 11, install Git, PowerShell 7 and Visual Studio 2022 or newer with **Desktop development with C++**, the x86/x64 MSVC tools, ATL, Windows SDK and vcpkg.
 
 ```powershell
-git clone https://github.com/ansidium/locknote2.git
+git clone --branch v2.3.0 --depth 1 https://github.com/ansidium/locknote2.git
 cd locknote2
 pwsh -NoProfile -File ./scripts/windows-qa.ps1 -SkipCodeAnalysis -SkipSmoke -SkipCppcheck
 ```
 
-The first build downloads dependencies using [vcpkg.json](vcpkg.json). The script discovers Visual Studio and uses its bundled vcpkg or an existing `VCPKG_ROOT`. It passes integration paths to MSBuild for this build only. Release outputs are `x64\Release\LockNote2.exe` and `Release\LockNote2.exe` (x86).
+The first build downloads the dependencies listed in [vcpkg.json](vcpkg.json). Outputs are `x64\Release\LockNote2.exe` and `Release\LockNote2.exe` (x86).
 
-For the full pipeline, run the following in a disposable Windows session. UI tests open real windows, work on copies and exercise password prompts, failed saves, recovery and reopening. The package script checks both executables before writing ZIPs and checksums under `artifacts/release`.
+For full checks, run the following in a disposable Windows session. UI tests open real windows. Packages and checksums go to `artifacts/release`.
 
 ```powershell
 pwsh -NoProfile -File ./scripts/windows-qa.ps1

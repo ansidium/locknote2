@@ -22,6 +22,10 @@ if (-not (Test-Path -LiteralPath $resolvedExePath)) {
 }
 
 $version = (Get-Content (Join-Path $repoRoot "vcpkg.json") -Raw | ConvertFrom-Json).'version-string'
+$assembly = [xml](Get-Content (Join-Path $repoRoot "res/locknote.exe.manifest") -Raw)
+if ($assembly.assembly.assemblyIdentity.version -ne "$version.0") {
+    throw "Application manifest version must match $version.0"
+}
 $info = (Get-Item -LiteralPath $resolvedExePath).VersionInfo
 if ($info.FileVersion -ne "$version.0" -or $info.ProductVersion -ne "$version.0") {
     throw "File and product version must both match $version.0"

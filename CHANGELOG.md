@@ -1,12 +1,11 @@
 # Changelog
 
-## 2.3.0 - Unreleased
+## 2.3.0 - 2026-12-29
 
-- Updated password prompts, the command palette and Find in both themes. Hover, press and keyboard focus are independent. Navigate Find with Tab, search backwards with Shift+Enter and step through commands with the arrow keys.
-- Corrected stale cursor positions after theme changes and missing status text in narrow windows.
-- Edit Markdown in a single window. The caret and selection reveal the source punctuation. Ctrl+B and Ctrl+I still wrap the selection. The MD button and Ctrl+E preview are retired.
-- Recover unsaved edits after reopening a protected EXE or `.ln2`. Encrypted drafts are written beside the note in the background. The first protected save is required.
-- Preserve the original document during recovery, keep conflicting drafts intact and verify temporary files before replacement. Added process-termination tests on both Windows architectures.
+- Edit Markdown directly in the note. Move the caret to a line to reveal its markup. Ctrl+B and Ctrl+I still work.
+- Recover unsaved edits after a crash. After the first password-protected save, LockNote writes an encrypted draft next to the EXE or `.ln2` file. Recovery keeps the original intact until you save.
+- Use Tab in Find, Shift+Enter to search backwards and the arrow keys in the command palette. Holding Enter no longer repeats Replace All.
+- Fixed button feedback in both themes, keyboard activation of Cancel, and missing or stale status text.
 
 ## 2.2.0 - 2026-12-28
 

@@ -1,23 +1,17 @@
-# A small editor for private notes
+# LockNote 2 roadmap
 
-The goal is to take a single file to another Windows computer, unlock it offline and edit the same note. A user should be able to close the editor, copy the file to a new folder and recover the exact text with the original password.
+## What to test before each release
 
-## Release criteria
-
-- The default save stays in the EXE. The separate encrypted file format stays optional.
-- A blocked save must preserve both the previous file and the editable text. Reopening must recover the latest successful save.
-- Markdown is a view over the source. Reading a note must never contact a server or interpret embedded HTML as an application.
-- Writing, finding text, saving and unlocking must work from the keyboard. Every shipped language must pass source and compiled resource checks.
-- A Windows developer can build with Visual Studio Community, ATL and the pinned dependencies. Each package ships one native executable plus notices.
+- Block a save and verify that the previous file still opens and the unsaved text stays editable. Interrupt a draft write and check both the original and the last completed draft.
+- Check keyboard navigation, language resources and the packaged executables on x86 and x64.
+- Verify that revealing and hiding Markdown leaves the saved source intact.
 
 ## Next priorities
 
-1. **Recovery after interruption.** Test unplugged drives, power loss and competing writers on additional filesystems. Design explicit recovery for orphaned earlier copies without automatically deleting unfamiliar files.
-2. **Reading and editing.** Extend table layout, heading navigation and accessible task lists. Test Narrator, high contrast and movement between monitors at different scales.
-3. **Performance.** Track startup, memory after repeated edits, time to search large notes and size of each architecture. Keep source editing usable when a document exceeds the formatting budget.
+1. **Recovery.** Test disconnected drives, power loss and concurrent writers across filesystems. Let users inspect older temporary copies without deleting unfamiliar files.
+2. **Accessibility.** Test Narrator, high contrast and moving windows between monitors at different scales. Improve heading navigation and task lists.
+3. **Performance.** Measure startup, memory after repeated edits, search time in large notes and package size for each architecture.
 
 ## Technology
 
-The current release uses C++20, native Windows controls, WTL, Crypto++ and MD4C. The editor uses the system Rich Edit control with formatting ranges over the original Markdown. The editor and crypto library ship in one executable.
-
-Keep format and recovery tests independent of the UI. Revisit Rust if a bounded component can demonstrate a maintenance or memory-safety benefit while preserving interoperability, package size and the Windows build instructions. A full rewrite would put the save path, native controls and document compatibility through another migration at once.
+Keep the native C++20 editor with Windows Rich Edit, WTL, Crypto++ and MD4C. Test document formats and recovery independently of the UI. Evaluate Rust for a specific component only if it improves safety or maintenance while preserving file compatibility, package size and the Windows build process.

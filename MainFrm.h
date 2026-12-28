@@ -347,6 +347,10 @@ public:
 			{
 				const bool popup = m_isFindPanelOptionsPopupVisible;
 				const auto key = pMsg->wParam;
+				// Holding Enter may advance Find, but must never repeat an edit or
+				// activate a newly focused option after opening the popup.
+				if (key == VK_RETURN && (pMsg->lParam & (1L << 30)) && hFocus != m_hFindPanelFindEdit)
+					return TRUE;
 				if (key == VK_TAB || (popup && (key == VK_DOWN || key == VK_UP)))
 				{
 					const HWND group = popup ? m_hFindPanelOptionsPopup : m_hFindPanelBackgroundHost;
