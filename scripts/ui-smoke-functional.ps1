@@ -28,6 +28,15 @@ public static class LockNote2FunctionalSmokeNative {
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GUITHREADINFO {
+        public uint Size, Flags;
+        public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+        public RECT CaretRect;
+    }
+
+    [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -60,6 +69,18 @@ public static class LockNote2FunctionalSmokeNative {
     public const uint WM_GETTEXT = 0x000D;
     public const uint WM_COMMAND = 0x0111;
     public const uint WM_CLOSE = 0x0010;
+    public const uint WM_KEYDOWN = 0x0100;
+    public const uint WM_KEYUP = 0x0101;
+    public const uint WM_CANCELMODE = 0x001F;
+    public const uint WM_MOUSEMOVE = 0x0200;
+    public const uint WM_LBUTTONDOWN = 0x0201;
+    public const uint WM_LBUTTONUP = 0x0202;
+    public const uint WM_MOUSELEAVE = 0x02A3;
+    public const uint LB_GETCOUNT = 0x018B;
+    public const uint LB_GETCURSEL = 0x0188;
+    public const uint BM_GETSTATE = 0x00F2;
+    public const int BST_PUSHED = 4;
+    public const int BST_HOT = 0x0200;
     public const uint EM_GETSEL = 0x00B0;
     public const uint EM_GETPASSWORDCHAR = 0x00D2;
     public const uint BM_SETCHECK = 0x00F1;
@@ -86,6 +107,8 @@ $Ids = @{
     IDNO = 7
     IDC_PASSWORD2 = 1000
     IDC_PASSWORD1 = 1002
+    IDC_INFOTEXT = 1003
+    IDC_VISIT_WEBSITE = 1006
     IDC_PASSWORD_SHOW = 1008
     IDC_PASSWORD_STATUS = 1009
     IDC_PASSWORD_CAPS = 1010
@@ -114,6 +137,8 @@ $Ids = @{
     FindPanelReplaceEdit = 0xE926
     FindPanelReplaceButton = 0xE927
     FindPanelReplaceAllButton = 0xE928
+    FindPanelMatchCaseButton = 0xE92B
+    FindPanelWrapButton = 0xE92C
     FindPanelStatus = 1014
 }
 
@@ -443,6 +468,80 @@ function Assert-True {
     }
 }
 
+function Assert-UiTransition {
+    param([scriptblock]$Condition, [string]$Message)
+    Assert-True ([bool](Wait-Until -Condition $Condition -PollMs 25)) $Message
+}
+
+function Get-InputState {
+    param([IntPtr]$Hwnd)
+    [uint32]$owner = 0
+    $thread = [LockNote2FunctionalSmokeNative]::GetWindowThreadProcessId($Hwnd, [ref]$owner)
+    $info = New-Object LockNote2FunctionalSmokeNative+GUITHREADINFO
+    $info.Size = [Runtime.InteropServices.Marshal]::SizeOf($info)
+    Assert-True ($thread -ne 0 -and [LockNote2FunctionalSmokeNative]::GetGUIThreadInfo($thread, [ref]$info)) "Cannot query the target window's input state."
+    return $info
+}
+
+function Get-ControlState {
+    param([IntPtr]$Hwnd, [uint32]$Message)
+    return [LockNote2FunctionalSmokeNative]::SendMessageW($Hwnd, $Message, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64()
+}
+
+function Post-ControlKey {
+    param([IntPtr]$Hwnd, [System.Windows.Forms.Keys]$Key)
+    # Post to the focused control so the application's dialog and accelerator filters see the key.
+    Assert-True ((Get-InputState $Hwnd).Focus -eq $Hwnd) "The intended control does not have focus for $Key."
+    $vk = [IntPtr][int]$Key
+    Assert-True ([LockNote2FunctionalSmokeNative]::PostMessageW($Hwnd, [LockNote2FunctionalSmokeNative]::WM_KEYDOWN, $vk, [IntPtr]1)) "Cannot post $Key down."
+    # Escape can destroy a modal dialog before key-up.
+    if ($Key -ne [System.Windows.Forms.Keys]::Escape) {
+        Assert-True ([LockNote2FunctionalSmokeNative]::PostMessageW($Hwnd, [LockNote2FunctionalSmokeNative]::WM_KEYUP, $vk, [IntPtr]([int]0xC0000001))) "Cannot post $Key up."
+    }
+}
+
+function Test-ButtonGesture {
+    param([IntPtr]$Button, [string]$Name, [switch]$HoverOnly)
+    $native = [LockNote2FunctionalSmokeNative]
+    Assert-True ($native::IsWindowVisible($Button) -and $native::IsWindowEnabled($Button)) "$Name is unavailable."
+    $bounds = Get-WindowRectValue $Button
+    $center = [IntPtr]((($bounds.Bottom - $bounds.Top) -shr 1 -shl 16) -bor (($bounds.Right - $bounds.Left) -shr 1))
+    $before = Get-InputState $Button
+    $pressed = $native::BST_PUSHED
+    $transient = $pressed -bor $native::BST_HOT
+    # Synthetic hover may immediately receive a real WM_MOUSELEAVE. It must not move
+    # focus or press the button, and leaving must always clear transient state.
+    [void]$native::SendMessageW($Button, $native::WM_MOUSEMOVE, [IntPtr]::Zero, $center)
+    Assert-True (((Get-InputState $Button).Focus -eq $before.Focus) -and
+        ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name stole focus or pressed on hover."
+    [void]$native::SendMessageW($Button, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
+    Assert-True (((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed hot after mouse leave."
+    if ($HoverOnly) { return }
+
+    [void]$native::SendMessageW($Button, $native::WM_LBUTTONDOWN, [IntPtr]1, $center)
+    try {
+        Assert-True (((Get-InputState $Button).Capture -eq $Button) -and
+            ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -ne 0) "$Name failed to enter the pressed state and capture input."
+    }
+    finally {
+        # Releasing real capture via WM_CANCELMODE lets Windows deliver WM_CAPTURECHANGED.
+        [void]$native::SendMessageW($Button, $native::WM_CANCELMODE, [IntPtr]::Zero, [IntPtr]::Zero)
+        [void]$native::SendMessageW($Button, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    Assert-True (((Get-InputState $Button).Capture -eq $before.Capture) -and
+        ((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed pressed or captured after cancellation."
+    [void]$native::SendMessageW($Button, $native::WM_LBUTTONUP, [IntPtr]::Zero, $center)
+    Assert-True ($native::IsWindowVisible($Button) -and (Get-InputState $Button).Capture -eq $before.Capture -and
+        ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name disappeared or stayed pressed after releasing the cancelled click."
+}
+
+function Save-InteractionShot {
+    param([IntPtr]$Hwnd, [string]$Path)
+    Save-WindowShot $Hwnd $Path
+    Assert-True ([IO.File]::Exists($Path) -and (Get-Item -LiteralPath $Path).Length -gt 0) "Missing screenshot at $Path."
+    $interactionShots.Add($Path)
+}
+
 function Assert-WindowInsideDialog {
     param(
         [IntPtr]$DialogHwnd,
@@ -458,7 +557,7 @@ function Assert-WindowInsideDialog {
         $childRect.Top -ge ($dialogRect.Top + $Padding) -and
         $childRect.Right -le ($dialogRect.Right - $Padding) -and
         $childRect.Bottom -le ($dialogRect.Bottom - $Padding)
-    Assert-True $inside ("{0} is outside password dialog bounds. dialog={1}; child={2}" -f $Name, (Format-RectValue $dialogRect), (Format-RectValue $childRect))
+    Assert-True $inside ("{0} is outside its parent bounds. parent={1}; child={2}" -f $Name, (Format-RectValue $dialogRect), (Format-RectValue $childRect))
 }
 
 function Enter-PasswordDialog {
@@ -510,11 +609,10 @@ function Enter-PasswordDialog {
 
     $passwordRect = Get-WindowRectValue -Hwnd $password1
     $showRect = Get-WindowRectValue -Hwnd $showPassword
-    $iconLeftTolerance = Get-DpiScaledPx -Hwnd $dialog -Value 8
     $iconRightTolerance = Get-DpiScaledPx -Hwnd $dialog -Value 62
     $iconVerticalTolerance = Get-DpiScaledPx -Hwnd $dialog -Value 3
-    Assert-True ($showRect.Left -ge ($passwordRect.Right - $iconLeftTolerance) -and $showRect.Right -le ($passwordRect.Right + $iconRightTolerance)) ("Show password icon is not positioned in the reserved slot at the right side of the password field. password={0}; icon={1}" -f (Format-RectValue $passwordRect), (Format-RectValue $showRect))
-    Assert-True ($showRect.Top -ge ($passwordRect.Top - $iconVerticalTolerance) -and $showRect.Bottom -le ($passwordRect.Bottom + $iconVerticalTolerance)) ("Show password icon is not vertically aligned with the password field. password={0}; icon={1}" -f (Format-RectValue $passwordRect), (Format-RectValue $showRect))
+    Assert-True ($showRect.Left -ge $passwordRect.Right -and $showRect.Right -le ($passwordRect.Right + $iconRightTolerance)) ("Show password icon overlaps the field or leaves its slot. password={0}; icon={1}" -f (Format-RectValue $passwordRect), (Format-RectValue $showRect))
+    Assert-True ([Math]::Abs(($showRect.Top + $showRect.Bottom) - ($passwordRect.Top + $passwordRect.Bottom)) -le 2 * $iconVerticalTolerance) ("Show password icon is not vertically centered. password={0}; icon={1}" -f (Format-RectValue $passwordRect), (Format-RectValue $showRect))
     Assert-WindowInsideDialog -DialogHwnd $dialog -ChildHwnd $password1 -Name "Password field"
     Assert-WindowInsideDialog -DialogHwnd $dialog -ChildHwnd $showPassword -Name "Show password icon"
     Assert-WindowInsideDialog -DialogHwnd $dialog -ChildHwnd $status -Name "Password status"
@@ -545,8 +643,8 @@ function Enter-PasswordDialog {
         Assert-True ($show2ButtonType -ne [LockNote2FunctionalSmokeNative]::BS_CHECKBOX -and $show2ButtonType -ne [LockNote2FunctionalSmokeNative]::BS_AUTOCHECKBOX) "Repeated password show button still uses a checkbox style."
         $password2Rect = Get-WindowRectValue -Hwnd $password2
         $show2Rect = Get-WindowRectValue -Hwnd $showPassword2
-        Assert-True ($show2Rect.Left -ge ($password2Rect.Right - $iconLeftTolerance) -and $show2Rect.Right -le ($password2Rect.Right + $iconRightTolerance)) ("Repeated password show icon is not positioned in the reserved slot at the right side of the field. password={0}; icon={1}" -f (Format-RectValue $password2Rect), (Format-RectValue $show2Rect))
-        Assert-True ($show2Rect.Top -ge ($password2Rect.Top - $iconVerticalTolerance) -and $show2Rect.Bottom -le ($password2Rect.Bottom + $iconVerticalTolerance)) ("Repeated password show icon is not vertically aligned with the password field. password={0}; icon={1}" -f (Format-RectValue $password2Rect), (Format-RectValue $show2Rect))
+        Assert-True ($show2Rect.Left -ge $password2Rect.Right -and $show2Rect.Right -le ($password2Rect.Right + $iconRightTolerance)) ("Repeated password icon overlaps the field or leaves its slot. password={0}; icon={1}" -f (Format-RectValue $password2Rect), (Format-RectValue $show2Rect))
+        Assert-True ([Math]::Abs(($show2Rect.Top + $show2Rect.Bottom) - ($password2Rect.Top + $password2Rect.Bottom)) -le 2 * $iconVerticalTolerance) ("Repeated password icon is not vertically centered. password={0}; icon={1}" -f (Format-RectValue $password2Rect), (Format-RectValue $show2Rect))
         Assert-WindowInsideDialog -DialogHwnd $dialog -ChildHwnd $password2 -Name "Repeated password field"
         Assert-WindowInsideDialog -DialogHwnd $dialog -ChildHwnd $showPassword2 -Name "Repeated show password icon"
         $tabReachable = @{}
@@ -562,6 +660,11 @@ function Enter-PasswordDialog {
 
         Send-Command -Hwnd $dialog -CommandId $Ids.IDOK
         Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WindowTextValue -Hwnd $status))) "Empty password did not produce inline validation text."
+        if ($ScreenshotPath) {
+            # Capture only the empty-input error, before any sample password has been set.
+            Assert-True ((Get-InputState $dialog).Focus -eq $password1) "Validation did not focus the empty password field."
+            Save-InteractionShot $dialog ([IO.Path]::ChangeExtension($ScreenshotPath, "error.png"))
+        }
         Set-WindowTextValue -Hwnd $password1 -Text "alpha"
         Set-WindowTextValue -Hwnd $password2 -Text "beta"
         Send-Command -Hwnd $dialog -CommandId $Ids.IDOK
@@ -577,7 +680,7 @@ function Enter-PasswordDialog {
 }
 
 function Wait-TestDialog {
-    param([int]$ProcessId, [int]$ControlId)
+    param([int]$ProcessId, [int]$ControlId, [string]$WindowClass = "#32770")
     $found = Wait-Until -Condition {
         $script:activeDialog = [IntPtr]::Zero
         [LockNote2FunctionalSmokeNative]::EnumWindows({
@@ -585,7 +688,7 @@ function Wait-TestDialog {
             [uint32]$owner = 0
             [void][LockNote2FunctionalSmokeNative]::GetWindowThreadProcessId($hwnd, [ref]$owner)
             if ($owner -eq $ProcessId -and [LockNote2FunctionalSmokeNative]::IsWindowVisible($hwnd) -and
-                (Get-WindowClassName $hwnd) -eq "#32770" -and
+                (Get-WindowClassName $hwnd) -eq $WindowClass -and
                 ($ControlId -eq 0 -or (Get-ChildById $hwnd $ControlId) -ne [IntPtr]::Zero)) {
                 $script:activeDialog = $hwnd
                 return $false
@@ -666,6 +769,7 @@ $findShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-find.pn
 $replaceShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-replace.png"
 $passwordLightShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-password-light.png"
 $passwordDarkShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-password-dark.png"
+$interactionShots = [Collections.Generic.List[string]]::new()
 $diagPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-diagnostics.json"
 $roundtripExePath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-roundtrip.exe"
 
@@ -791,6 +895,148 @@ function Test-CrashRecovery {
     }
 }
 
+function Test-FindInteraction {
+    param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor, [string]$ShotPrefix, [System.Windows.Forms.Keys]$OpenKey)
+    $native = [LockNote2FunctionalSmokeNative]
+    Send-Command $Frame $Ids.ID_EDIT_FIND
+    $query = Get-ChildById $Frame $Ids.FindPanelFindEdit
+    $next = Get-ChildById $Frame $Ids.FindPanelFindNextButton
+    $previous = Get-ChildById $Frame $Ids.FindPanelFindPrevButton
+    $options = Get-ChildById $Frame $Ids.FindPanelOptionsButton
+    Set-WindowTextValue $query "theme"
+    Post-ControlKey $query Return
+    Assert-UiTransition {
+        $range = Get-SelectionRange $Editor
+        $range[1] - $range[0] -eq 5 -and (Get-EditText $Editor).Substring($range[0], 5) -ceq "theme"
+    } "Enter in Find did not select the requested word."
+
+    $current = $query
+    foreach ($target in @($next, $previous, $options)) {
+        Post-ControlKey $current Tab
+        Assert-UiTransition { (Get-InputState $Frame).Focus -eq $target } "Tab did not reach Find control $($native::GetDlgCtrlID($target))."
+        $current = $target
+    }
+    Post-ControlKey $options $OpenKey
+    $popup = Wait-TestDialog $ProcessId $Ids.FindPanelMatchCaseButton "LockNote2.FindPanelPopupWindow"
+    $match = Get-ChildById $popup $Ids.FindPanelMatchCaseButton
+    $wrap = Get-ChildById $popup $Ids.FindPanelWrapButton
+    # Windows can report the popup visible before the first layout pass has placed its rows.
+    Assert-UiTransition {
+        $firstRow = Get-WindowRectValue $match
+        $secondRow = Get-WindowRectValue $wrap
+        $firstRow.Right -gt $firstRow.Left -and $firstRow.Bottom -gt $firstRow.Top -and
+            $secondRow.Right -gt $secondRow.Left -and $secondRow.Bottom -gt $secondRow.Top -and
+            (Get-InputState $popup).Focus -eq $match
+    } "Find options opened with $OpenKey did not finish layout with focus on Match case."
+    foreach ($option in @($match, $wrap)) {
+        Assert-True ($native::IsWindowVisible($option) -and $native::IsWindowEnabled($option) -and
+            -not [string]::IsNullOrWhiteSpace((Get-WindowTextValue $option))) "Find option is hidden, disabled or unnamed."
+        Assert-WindowInsideDialog $popup $option "Find option" 0
+    }
+    Assert-True ((Get-WindowRectValue $match).Bottom -le (Get-WindowRectValue $wrap).Top) "Find option rows overlap."
+    Save-InteractionShot $popup "$ShotPrefix-find-options.png"
+    Post-ControlKey $match Down
+    Assert-UiTransition { (Get-InputState $popup).Focus -eq $wrap } "Down did not focus Wrap in Find options."
+    Test-ButtonGesture $match "Match case"
+    Test-ButtonGesture $wrap "Wrap"
+    Post-ControlKey $wrap Escape
+    Assert-UiTransition {
+        -not $native::IsWindowVisible($popup) -and $native::IsWindowVisible($query) -and (Get-InputState $Frame).Focus -eq $query
+    } "First Escape did not dismiss only the options and return focus to Find."
+    Post-ControlKey $query Escape
+    Assert-UiTransition {
+        -not $native::IsWindowVisible($query) -and (Get-InputState $Frame).Focus -eq $Editor
+    } "Second Escape did not dismiss Find and return focus to the editor."
+
+    # Exercise cancellation separately from the keyboard path so a click cannot supply its focus.
+    $before = Get-EditText $Editor
+    Send-Command $Frame $Ids.ID_EDIT_REPLACE_PANEL
+    Set-WindowTextValue $query "theme"
+    Test-ButtonGesture $next "Find next"
+    Test-ButtonGesture $previous "Find previous"
+    Test-ButtonGesture $options "Find options"
+    Test-ButtonGesture (Get-ChildById $Frame $Ids.FindPanelToggleButton) "Toggle replace"
+    Test-ButtonGesture (Get-ChildById $Frame $Ids.FindPanelReplaceButton) "Replace"
+    Test-ButtonGesture (Get-ChildById $Frame $Ids.FindPanelReplaceAllButton) "Replace all"
+    Test-ButtonGesture (Get-ChildById $Frame $Ids.FindPanelCloseButton) "Close Find"
+    Assert-True ($native::IsWindowVisible($query) -and -not $native::IsWindowVisible($popup) -and
+        (Get-EditText $Editor) -ceq $before) "Cancelled presses changed the note or Find panel."
+    Send-Command $Frame $Ids.FindPanelCloseButton
+}
+
+function Test-PaletteInteraction {
+    param([int]$ProcessId, [IntPtr]$Frame, [string]$ShotPrefix)
+    $native = [LockNote2FunctionalSmokeNative]
+    Post-Command $Frame $Ids.ID_VIEW_COMMAND_PALETTE
+    $palette = Wait-TestDialog $ProcessId $Ids.IDC_COMMAND_PALETTE_SEARCH
+    $search = Get-ChildById $palette $Ids.IDC_COMMAND_PALETTE_SEARCH
+    $list = Get-ChildById $palette $Ids.IDC_COMMAND_PALETTE_LIST
+    $label = Get-ChildById $palette $Ids.IDC_COMMAND_PALETTE_STATUS
+    $emptyMessage = Get-ChildById $palette 0 # The dialog's only unnumbered static control.
+    $ok = Get-ChildById $palette $Ids.IDOK
+    $cancel = Get-ChildById $palette $Ids.IDCANCEL
+    Assert-True ((Get-InputState $palette).Focus -eq $search -and $native::IsWindowEnabled($ok) -and
+        $native::IsWindowVisible($list) -and -not $native::IsWindowVisible($emptyMessage) -and
+        (Get-ControlState $list $native::LB_GETCOUNT) -gt 1 -and (Get-ControlState $list $native::LB_GETCURSEL) -eq 0) "Unexpected initial command palette state."
+    Save-InteractionShot $palette "$ShotPrefix-palette.png"
+    Post-ControlKey $search Down
+    Assert-UiTransition { (Get-ControlState $list $native::LB_GETCURSEL) -eq 1 } "Down did not advance the palette selection."
+    Post-ControlKey $search Up
+    Assert-UiTransition { (Get-ControlState $list $native::LB_GETCURSEL) -eq 0 } "Up did not restore the palette selection."
+    Post-ControlKey $search PageDown
+    Assert-UiTransition { (Get-ControlState $list $native::LB_GETCURSEL) -gt 1 } "Page Down did not move past the second command."
+    Post-ControlKey $search PageUp
+    Assert-UiTransition { (Get-ControlState $list $native::LB_GETCURSEL) -eq 0 } "Page Up did not return to the first command."
+    Set-WindowTextValue $search "missing-command-$runId"
+    Assert-True ((Get-ControlState $list $native::LB_GETCOUNT) -eq 0 -and -not $native::IsWindowEnabled($ok) -and
+        (Get-InputState $palette).Focus -eq $search) "No-result palette left a command enabled or lost keyboard focus."
+    Assert-True ($native::IsWindowVisible($label) -and $native::IsWindowVisible($emptyMessage) -and
+        -not $native::IsWindowVisible($list) -and (Get-WindowClassName $emptyMessage) -eq "Static" -and
+        -not [string]::IsNullOrWhiteSpace((Get-WindowTextValue $emptyMessage))) "Palette did not replace the empty list with a visible message."
+    Save-InteractionShot $palette "$ShotPrefix-palette-empty.png"
+    Set-WindowTextValue $search "theme"
+    Assert-True ((Get-ControlState $list $native::LB_GETCURSEL) -eq 0 -and $native::IsWindowEnabled($ok) -and
+        $native::IsWindowVisible($list) -and -not $native::IsWindowVisible($emptyMessage)) "Palette did not recover when commands matched."
+    Test-ButtonGesture $ok "Palette Run"
+    Test-ButtonGesture $cancel "Palette Cancel"
+    Post-ControlKey (Get-InputState $palette).Focus Escape
+    Assert-UiTransition { -not $native::IsWindowVisible($palette) -and $native::IsWindowEnabled($Frame) } "Escape did not dismiss the command palette."
+}
+
+function Test-PasswordInteraction {
+    param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor)
+    $native = [LockNote2FunctionalSmokeNative]
+    $before = Get-EditText $Editor
+    Post-Command $Frame $Ids.ID_FILE_SAVE
+    $dialog = Wait-TestDialog $ProcessId $Ids.IDC_PASSWORD1
+    $first = Get-ChildById $dialog $Ids.IDC_PASSWORD1
+    $second = Get-ChildById $dialog $Ids.IDC_PASSWORD2
+    $reveal = Get-ChildById $dialog $Ids.IDC_PASSWORD_SHOW
+    $hiddenLabel = Get-WindowTextValue $reveal
+    Post-ControlKey $first Tab
+    Assert-UiTransition { (Get-InputState $dialog).Focus -eq $reveal } "Tab did not reach the password reveal button."
+    Post-ControlKey $reveal Space
+    Assert-UiTransition {
+        (Get-ControlState $first $native::EM_GETPASSWORDCHAR) -eq 0 -and (Get-WindowTextValue $reveal) -ne $hiddenLabel
+    } "Space did not reveal the empty field and update its accessible label."
+    Post-ControlKey $reveal Space
+    Assert-UiTransition {
+        (Get-ControlState $first $native::EM_GETPASSWORDCHAR) -ne 0 -and (Get-WindowTextValue $reveal) -eq $hiddenLabel
+    } "Space did not restore password masking and the original label."
+    Post-ControlKey $reveal Tab
+    Assert-UiTransition { (Get-InputState $dialog).Focus -eq $second } "Tab did not reach the confirmation field."
+    Test-ButtonGesture $reveal "Password reveal"
+    Test-ButtonGesture (Get-ChildById $dialog $Ids.IDC_PASSWORD_SHOW2) "Confirmation reveal"
+    Assert-True ((Get-ControlState $first $native::EM_GETPASSWORDCHAR) -ne 0 -and
+        (Get-ControlState $second $native::EM_GETPASSWORDCHAR) -ne 0) "A cancelled press revealed a password field."
+    Test-ButtonGesture (Get-ChildById $dialog $Ids.IDOK) "Password OK"
+    Assert-True ([string]::IsNullOrWhiteSpace((Get-WindowTextValue (Get-ChildById $dialog $Ids.IDC_PASSWORD_STATUS)))) "A cancelled press submitted the password form."
+    Test-ButtonGesture (Get-ChildById $dialog $Ids.IDCANCEL) "Password Cancel"
+    Post-ControlKey (Get-InputState $dialog).Focus Escape
+    Assert-UiTransition { -not $native::IsWindowVisible($dialog) -and $native::IsWindowEnabled($Frame) } "Escape did not dismiss the password dialog."
+    Assert-True ((Get-EditText $Editor) -ceq $before) "Cancelling password creation changed the note."
+}
+
 function Test-PasswordDialogTheme {
     param(
         [string]$ThemeName,
@@ -812,6 +1058,15 @@ function Test-PasswordDialogTheme {
         Write-Diagnostics (Join-Path $resolvedOutputDir "$runId-$ThemeName.json") $themeHwnd $themeProcess.Id
         $themeEditor = Resolve-EditorHandleAndSetText -MainHwnd $themeHwnd -Text "password theme $ThemeName smoke $runId"
         Assert-True ($themeEditor -ne [IntPtr]::Zero) "Password theme smoke editor was not found for $ThemeName."
+        $suffix = $ThemeName.ToLowerInvariant()
+        $prefix = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-$suffix"
+        $openKey = if ($ThemeName -eq "Light") { "Space" } else { "Return" }
+        Test-FindInteraction $themeProcess.Id $themeHwnd $themeEditor $prefix $openKey
+        Add-StepResult "find-interaction-$suffix" "passed" "Tab through Find, $openKey to open options, Down, two-stage Escape, focus return and nine cancelled presses."
+        Test-PaletteInteraction $themeProcess.Id $themeHwnd $prefix
+        Add-StepResult "palette-interaction-$suffix" "passed" "Arrow and page navigation, empty state, cancelled press and Escape."
+        Test-PasswordInteraction $themeProcess.Id $themeHwnd $themeEditor
+        Add-StepResult "password-interaction-$suffix" "passed" "Tab, Space, masking, cancelled presses and Escape preserved the note."
         Post-Command -Hwnd $themeHwnd -CommandId $Ids.ID_FILE_SAVE
         [void](Enter-PasswordDialog -ProcessId $themeProcess.Id -Password "LockNote2ThemeSmoke!" -DualInput -ScreenshotPath $ScreenshotPath)
         Add-StepResult -Name ("password-dialog-{0}" -f $ThemeName.ToLowerInvariant()) -Status "passed" -Details "Password dialog uses an icon reveal button and renders in $ThemeName theme."
@@ -841,6 +1096,8 @@ try {
     $about = Wait-TestDialog $process.Id 1007
     Assert-True ((Get-EditText (Get-ChildById $about 1007)) -match 'Steganos') "Missing copyright in About."
     Save-WindowShot $about (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-about.png")
+    Test-ButtonGesture (Get-ChildById $about $Ids.IDC_VISIT_WEBSITE) "About website" -HoverOnly
+    Test-ButtonGesture (Get-ChildById $about $Ids.IDOK) "About OK"
     Send-Command $about $Ids.IDOK
     Add-StepResult -Name "about" -Status "passed" -Details "Verified copyright in About."
 
@@ -880,6 +1137,16 @@ try {
     $caret = [IntPtr]$positions.Length
     [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, $caret, $caret)
     Send-Command $mainHwnd $Ids.ID_THEME_DARK
+    # A theme refresh can consume the pending selection timer. Verify both native
+    # status parts immediately afterwards, including the profile created on layout.
+    $statusBar = Get-ChildById $mainHwnd 0xE801 # ATL_IDW_STATUS_BAR
+    $lines = $positions.Split([char]13)
+    $position = "{0}, {1}" -f $lines.Count, ($lines[-1].Length + 1)
+    Assert-UiTransition {
+        (Get-EditText $statusBar).EndsWith($position) -and
+            ([LockNote2FunctionalSmokeNative]::SendMessageW($statusBar, 0x040C, [IntPtr]1, [IntPtr]0).ToInt32() -band 0xffff) -gt 0 # SB_GETTEXTLENGTHW
+    } "Changing the theme left a stale caret position or an empty encryption profile."
+    Add-StepResult "status-bar" "passed" "Both parts exposed text, including the expected position $position."
     $unexpectedDraft = Wait-Until -Timeout 5500 -PollMs 200 -Condition { [IO.File]::Exists("$editorCopy.recovery.ln2") }
     Assert-True (-not $unexpectedDraft) "An unprotected new note wrote a recovery file."
     Add-StepResult "no-unprotected-draft" "passed" "A new note without a password did not create a recovery file."
@@ -1075,7 +1342,8 @@ try {
             Assert-True ($saveProcess.WaitForExit(4000)) "Saved editor did not exit after termination."
             $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             $unlock = Wait-TestDialog $openProcess.Id $Ids.IDC_PASSWORD1
-            Assert-True ((Get-EditText (Get-ChildById $unlock 1003)) -match 'пароль') "Unlock did not use the saved language."
+            Assert-True ((Get-EditText (Get-ChildById $unlock $Ids.IDC_INFOTEXT)) -ceq "Открыть заметку" -and
+                (Get-WindowTextValue (Get-ChildById $unlock $Ids.IDOK)) -ceq "Открыть") "Unlock did not use the saved language or action."
             Save-WindowShot $unlock (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-unlock.png")
             Add-StepResult "unlock-language" "passed" "First prompt uses the note language before the editor opens."
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
@@ -1120,6 +1388,9 @@ try {
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd $secondText
             Assert-True ((Get-EditText $openEditor) -ceq $secondText) "Save on close did not persist the last edit."
             Post-Command $openHwnd 32775
+            $currentPrompt = Wait-TestDialog $openProcess.Id $Ids.IDC_PASSWORD1
+            Assert-True ((Get-EditText (Get-ChildById $currentPrompt $Ids.IDC_INFOTEXT)) -ceq "Текущий пароль" -and
+                (Get-WindowTextValue (Get-ChildById $currentPrompt $Ids.IDOK)) -ceq "Продолжить") "Changing the password showed the wrong prompt or action."
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $roundtripPassword = "ChangedDummy!"
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword -DualInput)
@@ -1231,7 +1502,7 @@ try {
         output_dir = $resolvedOutputDir
         log = $logPath
         diagnostics = $diagPath
-        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
+        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath) + $interactionShots.ToArray()
         roundtrip_exe = if (Test-Path -LiteralPath $roundtripExePath) { $roundtripExePath } else { $null }
         roundtrip_status = $roundtripStatus
         steps = $steps.ToArray()
@@ -1256,7 +1527,7 @@ catch {
         output_dir = $resolvedOutputDir
         log = $logPath
         diagnostics = $diagPath
-        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
+        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath) + $interactionShots.ToArray()
         error = $_.Exception.Message
         steps = $steps.ToArray()
     }

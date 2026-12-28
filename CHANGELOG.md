@@ -2,6 +2,8 @@
 
 ## 2.3.0 - Unreleased
 
+- Updated password prompts, the command palette and Find in both themes. Hover, press and keyboard focus are independent. Navigate Find with Tab, search backwards with Shift+Enter and step through commands with the arrow keys.
+- Corrected stale cursor positions after theme changes and missing status text in narrow windows.
 - Edit Markdown in a single window. The caret and selection reveal the source punctuation. Ctrl+B and Ctrl+I still wrap the selection. The MD button and Ctrl+E preview are retired.
 - Recover unsaved edits after reopening a protected EXE or `.ln2`. Encrypted drafts are written beside the note in the background. The first protected save is required.
 - Preserve the original document during recovery, keep conflicting drafts intact and verify temporary files before replacement. Added process-termination tests on both Windows architectures.

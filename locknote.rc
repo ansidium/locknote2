@@ -95,8 +95,8 @@ CAPTION "Command Palette"
 FONT 11, "Segoe UI", 400, 0, 0x0
 BEGIN
     LTEXT           "Search",IDC_COMMAND_PALETTE_STATUS,12,10,268,12
-    EDITTEXT        IDC_COMMAND_PALETTE_SEARCH,12,26,268,14,ES_AUTOHSCROLL
-    LISTBOX         IDC_COMMAND_PALETTE_LIST,12,46,268,108,LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_COMMAND_PALETTE_SEARCH,12,26,268,14,ES_AUTOHSCROLL | NOT WS_BORDER
+    LISTBOX         IDC_COMMAND_PALETTE_LIST,12,46,268,108,LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | NOT WS_BORDER
     DEFPUSHBUTTON   "&OK",IDOK,174,164,50,14
     PUSHBUTTON      "&Cancel",IDCANCEL,230,164,50,14
 END
@@ -223,7 +223,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "Sie haben ein ungültiges Passwort eingegeben."
     IDS_PASSWORD_CHANGED    "Das neue Passwort gilt nach dem Speichern."
     IDS_SAVE_CHANGES        "Möchten Sie Ihre Änderungen speichern?"
@@ -231,8 +231,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "Für jede .txt- oder .md-Datei eine verschlüsselte EXE-Kopie erstellen?\n\nDie Kopie wird im selben Ordner gespeichert. Das Original bleibt unverändert."
     IDS_TEXT_IS_ENCRYPTED   "Das Dokument enthält keinen Text und wird nicht verschlüsselt gespeichert."
     IDS_WELCOME             "Schreiben Sie Ihre Notiz\r\nMarkdown wird beim Tippen formatiert. Strg+S speichert die Notiz in dieser EXE."
-    IDS_PASSWORD            "Passwort:"
-    IDS_PASSWORD_REPEAT     "Passwort wiederholen:"
+    IDS_PASSWORD            "Passwort"
+    IDS_PASSWORD_REPEAT     "Passwort wiederholen"
     IDS_CANCEL              "&Abbrechen"
 END
 
@@ -240,14 +240,14 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
     IDS_ABOUT_TITLE         "Über LockNote 2"
-    IDS_VISIT_WEBSITE       "Website &besuchen..."
+    IDS_VISIT_WEBSITE       "Projekt auf GitHub"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Passwort zum Öffnen eingeben"
-    IDS_ENTER_NEW_PASSWORD  "Passwort für diese Notiz erstellen"
-    IDS_PASSWORD_MISMATCH   "Die von Ihnen angegebenen Passwörter stimmen nicht überein."
+    IDS_ENTER_PASSWORD      "Notiz öffnen"
+    IDS_ENTER_NEW_PASSWORD  "Passwort erstellen"
+    IDS_PASSWORD_MISMATCH   "Passwörter stimmen nicht überein"
     IDS_PASSWORD_EMPTY      "Passwort eingeben"
     IDS_CONVERT_DONE        "Verschlüsselte EXE-Kopien erstellt: %i. Sie liegen im selben Ordner wie die Originale."
     IDS_FIND_NOT_FOUND      "'%s' wurde nicht gefunden."
@@ -322,6 +322,12 @@ BEGIN
     IDS_RECOVER_DRAFT "Ungespeicherten Entwurf wiederherstellen?\n\nJa – Entwurf bearbeiten. Die Notiz ändert sich erst beim Speichern.\nNein – Entwurf löschen und die gespeicherte Notiz öffnen.\nAbbrechen – Beenden und den Entwurf behalten."
     IDS_DRAFT_CONFLICT "Der Entwurf ist nicht lesbar oder gehört zu einer anderen Version der Notiz.\n\nDie gespeicherte Notiz ist geöffnet. Der Entwurf bleibt erhalten. Die Wiederherstellung ist deaktiviert."
     IDS_DRAFT_ERROR "Der Entwurf konnte nicht gespeichert werden. Speichern Sie die Notiz mit Strg+S."
+    IDS_PASSWORD_CREATE_ACTION "Passwort festlegen"
+    IDS_PASSWORD_OPEN_ACTION "Öffnen"
+    IDS_PASSWORD_CONTINUE_ACTION "Weiter"
+    IDS_CURRENT_PASSWORD "Aktuelles Passwort"
+    IDS_WEBSITE_FAILED "Die Projektseite konnte nicht geöffnet werden."
+    IDS_COMMAND_RUN "Ausführen"
     IDS_EXPORT_PLAINTEXT "Diese Textdatei wird ohne Passwort gespeichert. Fortfahren?"
     IDS_MENU_HELP           "&Hilfe"
 END
@@ -569,7 +575,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "Incorrect password."
     IDS_PASSWORD_CHANGED    "The new password takes effect when you save."
     IDS_SAVE_CHANGES        "Do you want to save your changes?"
@@ -577,8 +583,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "Create an encrypted EXE copy of each .txt or .md file?\n\nEach copy will be saved alongside the original. The original files will stay unchanged."
     IDS_TEXT_IS_ENCRYPTED   "There is no text in the exported document.\nThe document will not be encrypted."
     IDS_WELCOME             "Start writing\r\nMarkdown formats as you type. Ctrl+S saves your note inside this EXE."
-    IDS_PASSWORD            "Password:"
-    IDS_PASSWORD_REPEAT     "Repeat password:"
+    IDS_PASSWORD            "Password"
+    IDS_PASSWORD_REPEAT     "Repeat password"
     IDS_CANCEL              "&Cancel"
 END
 
@@ -586,14 +592,14 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "About LockNote 2"
-    IDS_VISIT_WEBSITE       "&Visit website..."
+    IDS_VISIT_WEBSITE       "Project on GitHub"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Enter the password to open this note"
-    IDS_ENTER_NEW_PASSWORD  "Create a password for this note"
-    IDS_PASSWORD_MISMATCH   "Passwords do not match."
+    IDS_ENTER_PASSWORD      "Unlock note"
+    IDS_ENTER_NEW_PASSWORD  "Create a password"
+    IDS_PASSWORD_MISMATCH   "Passwords don’t match"
     IDS_PASSWORD_EMPTY      "Enter a password"
     IDS_CONVERT_DONE        "Created %i encrypted EXE file(s) alongside the originals."
     IDS_FIND_NOT_FOUND      "'%s' could not be found."
@@ -668,6 +674,12 @@ BEGIN
     IDS_RECOVER_DRAFT "Restore the unsaved draft?\n\nYes – Edit the draft. The saved note stays unchanged until you save.\nNo – Delete the draft and open the saved note.\nCancel – Exit and keep the draft."
     IDS_DRAFT_CONFLICT "The draft could not be read or belongs to a different version of this note.\n\nThe saved note is open. The draft has been kept and recovery is disabled."
     IDS_DRAFT_ERROR "Could not write the draft. Press Ctrl+S to save the note manually."
+    IDS_PASSWORD_CREATE_ACTION "Set password"
+    IDS_PASSWORD_OPEN_ACTION "Open"
+    IDS_PASSWORD_CONTINUE_ACTION "Continue"
+    IDS_CURRENT_PASSWORD "Current password"
+    IDS_WEBSITE_FAILED "Could not open the project page."
+    IDS_COMMAND_RUN "Run"
     IDS_EXPORT_PLAINTEXT "This text file will have no password. Continue?"
     IDS_MENU_HELP           "&Help"
 END
@@ -865,7 +877,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "Vous avez fourni un mot de passe invalide."
     IDS_PASSWORD_CHANGED    "Le nouveau mot de passe prendra effet à l’enregistrement."
     IDS_SAVE_CHANGES        "Enregistrer les modifications ?"
@@ -873,8 +885,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "Créer une copie EXE chiffrée de chaque fichier .txt ou .md ?\n\nChaque copie sera enregistrée dans le même dossier que l’original. Les originaux resteront intacts."
     IDS_TEXT_IS_ENCRYPTED   "Il n'y a pas de texte dans le document exporté.\nLe document ne sera pas encrypté."
     IDS_WELCOME             "Commencez à écrire\r\nLe formatage Markdown apparaît pendant la saisie. Ctrl+S enregistre la note dans cet EXE."
-    IDS_PASSWORD            "Mot de passe :"
-    IDS_PASSWORD_REPEAT     "Répétez le mot de passe :"
+    IDS_PASSWORD            "Mot de passe"
+    IDS_PASSWORD_REPEAT     "Répétez le mot de passe"
     IDS_CANCEL              "&Annuler"
 END
 
@@ -882,15 +894,15 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "À propos de LockNote 2"
-    IDS_VISIT_WEBSITE       "&Visiter le site Internet..."
+    IDS_VISIT_WEBSITE       "Projet sur GitHub"
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Saisissez le mot de passe pour ouvrir cette note"
-    IDS_ENTER_NEW_PASSWORD  "Créez un mot de passe pour cette note"
-    IDS_PASSWORD_MISMATCH   "Les mots de passe que vous avez tapés ne correspondent pas."
+    IDS_ENTER_PASSWORD      "Ouvrir la note"
+    IDS_ENTER_NEW_PASSWORD  "Créer un mot de passe"
+    IDS_PASSWORD_MISMATCH   "Mots de passe différents"
     IDS_PASSWORD_EMPTY      "Saisissez un mot de passe"
     IDS_CONVERT_DONE        "Copies EXE chiffrées créées : %i. Elles se trouvent dans le même dossier que les originaux."
     IDS_FIND_NOT_FOUND      "'%s' introuvable."
@@ -964,6 +976,12 @@ BEGIN
     IDS_RECOVER_DRAFT "Restaurer le brouillon non enregistré ?\n\nOui – Modifier le brouillon. La note ne changera qu’à l’enregistrement.\nNon – Supprimer le brouillon et ouvrir la note enregistrée.\nAnnuler – Quitter en conservant le brouillon."
     IDS_DRAFT_CONFLICT "Le brouillon est illisible ou correspond à une autre version de la note.\n\nLa note enregistrée est ouverte. Le brouillon est conservé et la récupération est désactivée."
     IDS_DRAFT_ERROR "Impossible d’enregistrer le brouillon. Appuyez sur Ctrl+S pour enregistrer la note manuellement."
+    IDS_PASSWORD_CREATE_ACTION "Définir le mot de passe"
+    IDS_PASSWORD_OPEN_ACTION "Ouvrir"
+    IDS_PASSWORD_CONTINUE_ACTION "Continuer"
+    IDS_CURRENT_PASSWORD "Mot de passe actuel"
+    IDS_WEBSITE_FAILED "Impossible d’ouvrir la page du projet."
+    IDS_COMMAND_RUN "Exécuter"
     IDS_EXPORT_PLAINTEXT "Ce fichier texte sera enregistré sans mot de passe. Continuer ?"
     IDS_MENU_HELP           "&Aide"
 END
@@ -1161,7 +1179,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "U heeft een verkeerd wachtwoord ingevoerd."
     IDS_PASSWORD_CHANGED    "Het nieuwe wachtwoord geldt na het opslaan."
     IDS_SAVE_CHANGES        "Wilt u de wijzigingen opslaan?"
@@ -1169,8 +1187,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "Van elk .txt- of .md-bestand een versleutelde EXE-kopie maken?\n\nElke kopie komt in dezelfde map als het origineel. De originele bestanden blijven ongewijzigd."
     IDS_TEXT_IS_ENCRYPTED   "Er is geen tekst in het bestand.\nHet document zal niet worden versleuteld."
     IDS_WELCOME             "Begin met schrijven\r\nMarkdown wordt opgemaakt terwijl u typt. Ctrl+S slaat de notitie op in dit EXE-bestand."
-    IDS_PASSWORD            "Wachtwoord:"
-    IDS_PASSWORD_REPEAT     "Herhaal wachtwoord:"
+    IDS_PASSWORD            "Wachtwoord"
+    IDS_PASSWORD_REPEAT     "Herhaal wachtwoord"
     IDS_CANCEL              "&Annuleren"
 END
 
@@ -1178,14 +1196,14 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Over LockNote 2"
-    IDS_VISIT_WEBSITE       "&Bezoek Website..."
+    IDS_VISIT_WEBSITE       "Project op GitHub"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Voer het wachtwoord in om de notitie te openen"
-    IDS_ENTER_NEW_PASSWORD  "Maak een wachtwoord voor deze notitie"
-    IDS_PASSWORD_MISMATCH   "De wachtwoorden komen niet overeen."
+    IDS_ENTER_PASSWORD      "Notitie openen"
+    IDS_ENTER_NEW_PASSWORD  "Wachtwoord maken"
+    IDS_PASSWORD_MISMATCH   "Wachtwoorden verschillen"
     IDS_PASSWORD_EMPTY      "Voer een wachtwoord in"
     IDS_CONVERT_DONE        "Aantal versleutelde EXE-kopieën: %i. Ze staan in dezelfde map als de originele bestanden."
     IDS_FIND_NOT_FOUND      "'%s' kon niet worden gevonden."
@@ -1260,6 +1278,12 @@ BEGIN
     IDS_RECOVER_DRAFT "Niet-opgeslagen concept herstellen?\n\nJa – Het concept bewerken. De notitie verandert pas als u opslaat.\nNee – Het concept verwijderen en de opgeslagen notitie openen.\nAnnuleren – Afsluiten en het concept bewaren."
     IDS_DRAFT_CONFLICT "Het concept is onleesbaar of hoort bij een andere versie van de notitie.\n\nDe opgeslagen notitie is geopend. Het concept blijft bewaard en herstel is uitgeschakeld."
     IDS_DRAFT_ERROR "Het concept kon niet worden opgeslagen. Druk op Ctrl+S om de notitie handmatig op te slaan."
+    IDS_PASSWORD_CREATE_ACTION "Wachtwoord instellen"
+    IDS_PASSWORD_OPEN_ACTION "Openen"
+    IDS_PASSWORD_CONTINUE_ACTION "Doorgaan"
+    IDS_CURRENT_PASSWORD "Huidig wachtwoord"
+    IDS_WEBSITE_FAILED "Kan de projectpagina niet openen."
+    IDS_COMMAND_RUN "Uitvoeren"
     IDS_EXPORT_PLAINTEXT "Dit tekstbestand krijgt geen wachtwoord. Doorgaan?"
     IDS_MENU_HELP           "&Help"
 END
@@ -1457,7 +1481,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "La contraseña no es válida."
     IDS_PASSWORD_CHANGED    "La nueva contraseña se aplicará al guardar."
     IDS_SAVE_CHANGES        "¿Desea guardar los cambios?"
@@ -1465,8 +1489,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "¿Crear una copia EXE cifrada de cada archivo .txt o .md?\n\nCada copia se guardará en la misma carpeta que el original. Los archivos originales no se modificarán."
     IDS_TEXT_IS_ENCRYPTED   "El documento exportado no contiene texto.\nEl documento no se codificará."
     IDS_WELCOME             "Empieza a escribir\r\nEl formato Markdown se aplica al escribir. Ctrl+S guarda la nota en este EXE."
-    IDS_PASSWORD            "Contraseña:"
-    IDS_PASSWORD_REPEAT     "Repita la contraseña:"
+    IDS_PASSWORD            "Contraseña"
+    IDS_PASSWORD_REPEAT     "Repita la contraseña"
     IDS_CANCEL              "&Cancelar"
 END
 
@@ -1474,14 +1498,14 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Acerca de LockNote 2"
-    IDS_VISIT_WEBSITE       "&Visite el sitio Web..."
+    IDS_VISIT_WEBSITE       "Proyecto en GitHub"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Introduce la contraseña para abrir la nota"
-    IDS_ENTER_NEW_PASSWORD  "Crea una contraseña para esta nota"
-    IDS_PASSWORD_MISMATCH   "Las contraseñas escritas no coinciden."
+    IDS_ENTER_PASSWORD      "Abrir nota"
+    IDS_ENTER_NEW_PASSWORD  "Crear contraseña"
+    IDS_PASSWORD_MISMATCH   "Las contraseñas no coinciden"
     IDS_PASSWORD_EMPTY      "Introduce una contraseña"
     IDS_CONVERT_DONE        "Copias EXE cifradas creadas: %i. Están en la misma carpeta que los originales."
     IDS_FIND_NOT_FOUND      "'%s' no pudo ser encontrado."
@@ -1556,6 +1580,12 @@ BEGIN
     IDS_RECOVER_DRAFT "¿Restaurar el borrador sin guardar?\n\nSí – Editar el borrador. La nota solo cambiará al guardar.\nNo – Eliminar el borrador y abrir la nota guardada.\nCancelar – Salir y conservar el borrador."
     IDS_DRAFT_CONFLICT "No se pudo leer el borrador o corresponde a otra versión de la nota.\n\nSe ha abierto la nota guardada. Se ha conservado el borrador y se ha desactivado la recuperación."
     IDS_DRAFT_ERROR "No se pudo guardar el borrador. Pulsa Ctrl+S para guardar la nota manualmente."
+    IDS_PASSWORD_CREATE_ACTION "Crear contraseña"
+    IDS_PASSWORD_OPEN_ACTION "Abrir"
+    IDS_PASSWORD_CONTINUE_ACTION "Continuar"
+    IDS_CURRENT_PASSWORD "Contraseña actual"
+    IDS_WEBSITE_FAILED "No se pudo abrir la página del proyecto."
+    IDS_COMMAND_RUN "Ejecutar"
     IDS_EXPORT_PLAINTEXT "El archivo de texto se guardará sin contraseña. ¿Continuar?"
     IDS_MENU_HELP           "Ay&uda"
 END
@@ -1801,7 +1831,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDR_MAINFRAME           "Steganos LockNote 2"
+    IDR_MAINFRAME           "LockNote 2"
     IDS_INVALID_PASSWORD    "È stata fornita una password non valida."
     IDS_PASSWORD_CHANGED    "La nuova password avrà effetto al salvataggio."
     IDS_SAVE_CHANGES        "Salvare le modifiche?"
@@ -1809,8 +1839,8 @@ BEGIN
     IDS_ASK_CONVERT_FILES   "Creare una copia EXE cifrata di ogni file .txt o .md?\n\nOgni copia verrà salvata nella stessa cartella del file originale. Gli originali rimarranno invariati."
     IDS_TEXT_IS_ENCRYPTED   "Non c'è testo nel documento esportato. \nIl documento non viene crittografato."
     IDS_WELCOME             "Inizia a scrivere\r\nLa formattazione Markdown appare mentre scrivi. Ctrl+S salva la nota in questo EXE."
-    IDS_PASSWORD            "Password:"
-    IDS_PASSWORD_REPEAT     "Ripetere la password:"
+    IDS_PASSWORD            "Password"
+    IDS_PASSWORD_REPEAT     "Ripetere la password"
     IDS_CANCEL              "&Annulla"
 END
 
@@ -1818,14 +1848,14 @@ STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
-    IDS_VISIT_WEBSITE       "&Visita il sito web..."
+    IDS_VISIT_WEBSITE       "Progetto su GitHub"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ENTER_PASSWORD      "Inserisci la password per aprire la nota"
-    IDS_ENTER_NEW_PASSWORD  "Crea una password per questa nota"
-    IDS_PASSWORD_MISMATCH   "Le password inserite non corrispondono."
+    IDS_ENTER_PASSWORD      "Apri nota"
+    IDS_ENTER_NEW_PASSWORD  "Crea una password"
+    IDS_PASSWORD_MISMATCH   "Le password non coincidono"
     IDS_PASSWORD_EMPTY      "Inserisci una password"
     IDS_CONVERT_DONE        "Copie EXE cifrate create: %i. Si trovano nella stessa cartella degli originali."
     IDS_FIND_NOT_FOUND      "'%s' non è stato trovato."
@@ -1900,6 +1930,12 @@ BEGIN
     IDS_RECOVER_DRAFT "Ripristinare la bozza non salvata?\n\nSì – Modifica la bozza. La nota cambierà solo al salvataggio.\nNo – Elimina la bozza e apri la nota salvata.\nAnnulla – Esci e conserva la bozza."
     IDS_DRAFT_CONFLICT "La bozza è illeggibile o appartiene a un’altra versione della nota.\n\nLa nota salvata è aperta. La bozza è stata conservata e il ripristino è disattivato."
     IDS_DRAFT_ERROR "Impossibile salvare la bozza. Premi Ctrl+S per salvare la nota manualmente."
+    IDS_PASSWORD_CREATE_ACTION "Imposta password"
+    IDS_PASSWORD_OPEN_ACTION "Apri"
+    IDS_PASSWORD_CONTINUE_ACTION "Continua"
+    IDS_CURRENT_PASSWORD "Password attuale"
+    IDS_WEBSITE_FAILED "Impossibile aprire la pagina del progetto."
+    IDS_COMMAND_RUN "Esegui"
     IDS_EXPORT_PLAINTEXT "Il file di testo verrà salvato senza password. Continuare?"
     IDS_MENU_HELP           "Aiuto"
 END
@@ -2145,7 +2181,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDR_MAINFRAME           "Steganos LockNote 2"
+IDR_MAINFRAME           "LockNote 2"
 IDS_INVALID_PASSWORD    "Forneceu uma palavra-passe inválida."
 IDS_PASSWORD_CHANGED    "A nova palavra-passe será aplicada ao guardar."
 IDS_SAVE_CHANGES        "Pretende guardar as suas alterações?"
@@ -2153,8 +2189,8 @@ IDS_CANT_CONVERT        "O ficheiro «%s» foi ignorado. O LockNote só pode cri
 IDS_ASK_CONVERT_FILES   "Criar uma cópia EXE encriptada de cada ficheiro .txt ou .md?\n\nCada cópia será guardada na mesma pasta do original. Os ficheiros originais não serão alterados."
 IDS_TEXT_IS_ENCRYPTED   "Não existe texto no documento exportado.\nO documento não será encriptado."
 IDS_WELCOME             "Comece a escrever\r\nA formatação Markdown aparece enquanto escreve. Ctrl+S guarda a nota neste EXE."
-IDS_PASSWORD            "Palavra-passe:"
-IDS_PASSWORD_REPEAT     "Repetir a palavra-passe:"
+IDS_PASSWORD            "Palavra-passe"
+IDS_PASSWORD_REPEAT     "Repetir a palavra-passe"
 IDS_CANCEL              "&Cancelar"
 END
 
@@ -2162,14 +2198,14 @@ STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Acerca do LockNote 2"
-IDS_VISIT_WEBSITE       "&Visitar o sítio Web..."
+IDS_VISIT_WEBSITE       "Projeto no GitHub"
 END
 
 STRINGTABLE
 BEGIN
-IDS_ENTER_PASSWORD      "Introduza a palavra-passe para abrir a nota"
-IDS_ENTER_NEW_PASSWORD  "Crie uma palavra-passe para esta nota"
-IDS_PASSWORD_MISMATCH   "As palavras-passe que introduziu não correspondem."
+IDS_ENTER_PASSWORD      "Abrir nota"
+IDS_ENTER_NEW_PASSWORD  "Criar palavra-passe"
+IDS_PASSWORD_MISMATCH   "Palavras-passe diferentes"
 IDS_PASSWORD_EMPTY      "Introduza uma palavra-passe"
 IDS_CONVERT_DONE        "Cópias EXE encriptadas criadas: %i. Encontram-se na mesma pasta dos originais."
 IDS_FIND_NOT_FOUND      "Não foi possível encontrar '%s'."
@@ -2244,6 +2280,12 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_RECOVER_DRAFT "Recuperar o rascunho não guardado?\n\nSim – Editar o rascunho. A nota só será alterada quando a guardar.\nNão – Eliminar o rascunho e abrir a nota guardada.\nCancelar – Sair e manter o rascunho."
     IDS_DRAFT_CONFLICT "Não foi possível ler o rascunho ou este pertence a outra versão da nota.\n\nA nota guardada está aberta. O rascunho foi mantido e a recuperação está desativada."
     IDS_DRAFT_ERROR "Não foi possível guardar o rascunho. Prima Ctrl+S para guardar a nota manualmente."
+    IDS_PASSWORD_CREATE_ACTION "Definir palavra-passe"
+    IDS_PASSWORD_OPEN_ACTION "Abrir"
+    IDS_PASSWORD_CONTINUE_ACTION "Continuar"
+    IDS_CURRENT_PASSWORD "Palavra-passe atual"
+    IDS_WEBSITE_FAILED "Não foi possível abrir a página do projeto."
+    IDS_COMMAND_RUN "Executar"
     IDS_EXPORT_PLAINTEXT "Este ficheiro de texto não terá palavra-passe. Continuar?"
 IDS_MENU_HELP           "Ajuda"
 END
@@ -2489,7 +2531,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDR_MAINFRAME           "Steganos LockNote 2"
+IDR_MAINFRAME           "LockNote 2"
 IDS_INVALID_PASSWORD    "Podano nieprawidłowe hasło."
 IDS_PASSWORD_CHANGED    "Nowe hasło zacznie obowiązywać po zapisaniu."
 IDS_SAVE_CHANGES        "Czy chcesz zapisać wprowadzone zmiany?"
@@ -2497,8 +2539,8 @@ IDS_CANT_CONVERT        "Pominięto plik „%s”. LockNote może tworzyć zaszy
 IDS_ASK_CONVERT_FILES   "Utworzyć zaszyfrowaną kopię EXE każdego pliku .txt lub .md?\n\nKażda kopia zostanie zapisana w folderze oryginału. Oryginały pozostaną bez zmian."
 IDS_TEXT_IS_ENCRYPTED   "W wyeksportowanym dokumencie nie ma tekstu. Dokument nie zostanie zaszyfrowany."
 IDS_WELCOME             "Zacznij pisać\r\nFormatowanie Markdown widać podczas pisania. Ctrl+S zapisuje notatkę w tym pliku EXE."
-IDS_PASSWORD            "Hasło:"
-IDS_PASSWORD_REPEAT     "Powtórz hasło:"
+IDS_PASSWORD            "Hasło"
+IDS_PASSWORD_REPEAT     "Powtórz hasło"
 IDS_CANCEL              "&Anuluj"
 END
 
@@ -2506,14 +2548,14 @@ STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "O programie LockNote 2"
-IDS_VISIT_WEBSITE       "Odwiedź stronę..."
+IDS_VISIT_WEBSITE       "Projekt na GitHubie"
 END
 
 STRINGTABLE
 BEGIN
-IDS_ENTER_PASSWORD      "Wpisz hasło, aby otworzyć notatkę"
-IDS_ENTER_NEW_PASSWORD  "Utwórz hasło do tej notatki"
-IDS_PASSWORD_MISMATCH   "Wprowadzone hasła nie są zgodne."
+IDS_ENTER_PASSWORD      "Otwórz notatkę"
+IDS_ENTER_NEW_PASSWORD  "Utwórz hasło"
+IDS_PASSWORD_MISMATCH   "Hasła się różnią"
 IDS_PASSWORD_EMPTY      "Wpisz hasło"
 IDS_CONVERT_DONE        "Liczba utworzonych zaszyfrowanych kopii EXE: %i. Kopie znajdują się w folderach oryginałów."
 IDS_FIND_NOT_FOUND      "Nie można znaleźć '%s'."
@@ -2588,6 +2630,12 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_RECOVER_DRAFT "Przywrócić niezapisany szkic?\n\nTak – Edytuj szkic. Notatka zmieni się dopiero po zapisaniu.\nNie – Usuń szkic i otwórz zapisaną notatkę.\nAnuluj – Zamknij program i zachowaj szkic."
     IDS_DRAFT_CONFLICT "Nie można odczytać szkicu lub dotyczy on innej wersji notatki.\n\nOtwarto zapisaną notatkę. Szkic został zachowany, a odzyskiwanie jest wyłączone."
     IDS_DRAFT_ERROR "Nie udało się zapisać szkicu. Naciśnij Ctrl+S, aby ręcznie zapisać notatkę."
+    IDS_PASSWORD_CREATE_ACTION "Ustaw hasło"
+    IDS_PASSWORD_OPEN_ACTION "Otwórz"
+    IDS_PASSWORD_CONTINUE_ACTION "Dalej"
+    IDS_CURRENT_PASSWORD "Obecne hasło"
+    IDS_WEBSITE_FAILED "Nie można otworzyć strony projektu."
+    IDS_COMMAND_RUN "Wykonaj"
     IDS_EXPORT_PLAINTEXT "Ten plik tekstowy nie będzie chroniony hasłem. Kontynuować?"
 IDS_MENU_HELP           "Pomoc"
 END
@@ -2833,7 +2881,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDR_MAINFRAME           "Steganos LockNote 2"
+IDR_MAINFRAME           "LockNote 2"
 IDS_INVALID_PASSWORD    "Du angav ett ogiltigt lösenord."
 IDS_PASSWORD_CHANGED    "Det nya lösenordet gäller när du sparar."
 IDS_SAVE_CHANGES        "Vill du spara dina ändringar?"
@@ -2841,8 +2889,8 @@ IDS_CANT_CONVERT        "”%s” hoppades över. LockNote kan bara skapa krypte
 IDS_ASK_CONVERT_FILES   "Skapa en krypterad EXE-kopia av varje .txt- eller .md-fil?\n\nVarje kopia sparas i samma mapp som originalet. Originalfilerna ändras inte."
 IDS_TEXT_IS_ENCRYPTED   "Det finns ingen text i det exporterade dokumentet.\nDokumentet kommer inte att krypteras."
 IDS_WELCOME             "Börja skriva\r\nMarkdown formateras medan du skriver. Ctrl+S sparar anteckningen i denna EXE-fil."
-IDS_PASSWORD            "Lösenord:"
-IDS_PASSWORD_REPEAT     "Upprepa lösenord:"
+IDS_PASSWORD            "Lösenord"
+IDS_PASSWORD_REPEAT     "Upprepa lösenord"
 IDS_CANCEL              "&Avbryt"
 END
 
@@ -2850,14 +2898,14 @@ STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Om LockNote 2"
-IDS_VISIT_WEBSITE       "Besök webbplatsen..."
+IDS_VISIT_WEBSITE       "Projekt på GitHub"
 END
 
 STRINGTABLE
 BEGIN
-IDS_ENTER_PASSWORD      "Ange lösenordet för att öppna anteckningen"
-IDS_ENTER_NEW_PASSWORD  "Skapa ett lösenord för denna anteckning"
-IDS_PASSWORD_MISMATCH   "De lösenord som du har angett stämmer inte överens."
+IDS_ENTER_PASSWORD      "Öppna anteckning"
+IDS_ENTER_NEW_PASSWORD  "Skapa lösenord"
+IDS_PASSWORD_MISMATCH   "Lösenorden matchar inte"
 IDS_PASSWORD_EMPTY      "Ange ett lösenord"
 IDS_CONVERT_DONE        "Antal krypterade EXE-kopior som skapades: %i. De finns i samma mapp som originalen."
 IDS_FIND_NOT_FOUND      "'%s' kunde inte hittas."
@@ -2932,6 +2980,12 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_RECOVER_DRAFT "Återställa det osparade utkastet?\n\nJa – Redigera utkastet. Anteckningen ändras först när du sparar.\nNej – Ta bort utkastet och öppna den sparade anteckningen.\nAvbryt – Avsluta och behåll utkastet."
     IDS_DRAFT_CONFLICT "Utkastet gick inte att läsa eller hör till en annan version av anteckningen.\n\nDen sparade anteckningen är öppen. Utkastet finns kvar och återställningen är avstängd."
     IDS_DRAFT_ERROR "Det gick inte att spara utkastet. Tryck på Ctrl+S för att spara anteckningen manuellt."
+    IDS_PASSWORD_CREATE_ACTION "Ange lösenord"
+    IDS_PASSWORD_OPEN_ACTION "Öppna"
+    IDS_PASSWORD_CONTINUE_ACTION "Fortsätt"
+    IDS_CURRENT_PASSWORD "Nuvarande lösenord"
+    IDS_WEBSITE_FAILED "Det gick inte att öppna projektsidan."
+    IDS_COMMAND_RUN "Kör"
     IDS_EXPORT_PLAINTEXT "Textfilen sparas utan lösenord. Fortsätta?"
 IDS_MENU_HELP           "Hjälp"
 END
@@ -3177,7 +3231,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDR_MAINFRAME           "Steganos LockNote 2"
+IDR_MAINFRAME           "LockNote 2"
 IDS_INVALID_PASSWORD    "Вы ввели неверный пароль."
 IDS_PASSWORD_CHANGED    "Новый пароль вступит в силу после сохранения."
 IDS_SAVE_CHANGES        "Сохранить изменения?"
@@ -3185,8 +3239,8 @@ IDS_CANT_CONVERT        "Файл «%s» пропущен. LockNote создаё
 IDS_ASK_CONVERT_FILES   "Создать зашифрованную EXE-копию для каждого файла .txt или .md?\n\nКопии появятся рядом с исходными файлами. Оригиналы останутся без изменений."
 IDS_TEXT_IS_ENCRYPTED   "В экспортируемом документе нет текста.\nДокумент не будет зашифрован."
 IDS_WELCOME             "Начните писать\r\nОформление Markdown видно сразу. Ctrl+S сохранит заметку в этом EXE."
-IDS_PASSWORD            "Пароль:"
-IDS_PASSWORD_REPEAT     "Повторите пароль:"
+IDS_PASSWORD            "Пароль"
+IDS_PASSWORD_REPEAT     "Повторите пароль"
 IDS_CANCEL              "Отмена"
 END
 
@@ -3194,14 +3248,14 @@ STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
-IDS_VISIT_WEBSITE       "Открыть сайт проекта"
+IDS_VISIT_WEBSITE       "Проект на GitHub"
 END
 
 STRINGTABLE
 BEGIN
-IDS_ENTER_PASSWORD      "Введите пароль для открытия заметки"
-IDS_ENTER_NEW_PASSWORD  "Создайте пароль для этой заметки"
-IDS_PASSWORD_MISMATCH   "Пароли не совпадают."
+IDS_ENTER_PASSWORD      "Открыть заметку"
+IDS_ENTER_NEW_PASSWORD  "Создайте пароль"
+IDS_PASSWORD_MISMATCH   "Пароли не совпадают"
 IDS_PASSWORD_EMPTY      "Введите пароль"
 IDS_CONVERT_DONE        "Создано зашифрованных EXE-копий: %i. Они находятся рядом с исходными файлами."
 IDS_FIND_NOT_FOUND      "'%s' не удалось найти."
@@ -3276,6 +3330,12 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_RECOVER_DRAFT "Восстановить несохранённый черновик?\n\nДа — открыть черновик для редактирования. Заметка изменится только после сохранения.\nНет — удалить черновик и открыть сохранённую заметку.\nОтмена — выйти и оставить черновик."
     IDS_DRAFT_CONFLICT "Не удалось прочитать черновик, или он относится к другой версии заметки.\n\nОткрыта сохранённая заметка. Черновик оставлен без изменений. Восстановление отключено."
     IDS_DRAFT_ERROR "Не удалось записать черновик. Нажмите Ctrl+S, чтобы сохранить заметку вручную."
+    IDS_PASSWORD_CREATE_ACTION "Задать пароль"
+    IDS_PASSWORD_OPEN_ACTION "Открыть"
+    IDS_PASSWORD_CONTINUE_ACTION "Продолжить"
+    IDS_CURRENT_PASSWORD "Текущий пароль"
+    IDS_WEBSITE_FAILED "Не удалось открыть страницу проекта."
+    IDS_COMMAND_RUN "Выполнить"
     IDS_EXPORT_PLAINTEXT "Текстовый файл будет сохранён без пароля. Продолжить?"
 IDS_MENU_HELP           "Справка"
 END

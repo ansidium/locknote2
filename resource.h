@@ -84,6 +84,12 @@
 #define IDS_RECOVER_DRAFT                276
 #define IDS_DRAFT_CONFLICT               277
 #define IDS_DRAFT_ERROR                  278
+#define IDS_PASSWORD_CREATE_ACTION       279
+#define IDS_PASSWORD_OPEN_ACTION         280
+#define IDS_PASSWORD_CONTINUE_ACTION     281
+#define IDS_CURRENT_PASSWORD             282
+#define IDS_WEBSITE_FAILED               283
+#define IDS_COMMAND_RUN                  284
 #define IDC_PASSWORD2                   1000
 #define IDC_PASSWORD1                   1002
 #define IDC_INFOTEXT                    1003
@@ -147,7 +153,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        279
+#define _APS_NEXT_RESOURCE_VALUE        285
 #define _APS_NEXT_COMMAND_VALUE         32807
 #define _APS_NEXT_CONTROL_VALUE         1017
 #define _APS_NEXT_SYMED_VALUE           101

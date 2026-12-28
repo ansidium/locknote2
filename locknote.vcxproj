@@ -247,6 +247,7 @@
     <ClInclude Include="aeslayer.h" />
     <ClInclude Include="MarkdownRanges.h" />
     <ClInclude Include="LiveMarkdown.h" />
+    <ClInclude Include="CommandPalette.h" />
     <ClInclude Include="FileVersion.h" />
     <ClInclude Include="RecoveryDraft.h" />
     <ClInclude Include="DraftWriter.h" />

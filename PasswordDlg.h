@@ -35,6 +35,7 @@ public:
 		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
 		MESSAGE_HANDLER(WM_ACTIVATE, OnActivate)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		MESSAGE_HANDLER(WM_LBUTTONDOWN, OnFrameClick)
 		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColor)
 		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnColor)
 		MESSAGE_HANDLER(WM_CTLCOLOREDIT, OnColor)
@@ -58,6 +59,8 @@ private:
 	std::string m_password;
 	std::wstring m_prompt;
 	UINT m_status{};
+	size_t m_statusIndex{};
+	std::array<RECT, 2> m_feedback{};
 	static constexpr std::array<int, 2> kEdit{ IDC_PASSWORD1, IDC_PASSWORD2 };
 	static constexpr std::array<int, 2> kLabel{ IDC_STATIC_PASSWORD1, IDC_STATIC_PASSWORD2 };
 	static constexpr std::array<int, 2> kReveal{ IDC_PASSWORD_SHOW, IDC_PASSWORD_SHOW2 };
@@ -85,16 +88,16 @@ private:
 			reinterpret_cast<HMENU>(static_cast<UINT_PTR>(id)), _Module.GetModuleInstance(), nullptr);
 	}
 
-	static void CheckCapsLock(HWND dialog)
+	void CheckCapsLock()
 	{
-		::ShowWindow(::GetDlgItem(dialog, IDC_PASSWORD_CAPS),
-			(::GetKeyState(VK_CAPITAL) & 1) ? SW_SHOWNA : SW_HIDE);
+		const bool show = (!m_status || m_statusIndex != 0) && (::GetKeyState(VK_CAPITAL) & 1);
+		GetDlgItem(IDC_PASSWORD_CAPS).ShowWindow(show ? SW_SHOWNA : SW_HIDE);
 	}
 
-	static LRESULT CALLBACK EditProc(HWND edit, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR)
+	static LRESULT CALLBACK EditProc(HWND edit, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data)
 	{
 		if (msg == WM_KEYUP && wParam == VK_CAPITAL)
-			CheckCapsLock(::GetParent(edit));
+			reinterpret_cast<CPasswordDlg*>(data)->CheckCapsLock();
 		else if (msg == WM_NCDESTROY)
 			::RemoveWindowSubclass(edit, EditProc, id);
 		return ::DefSubclassProc(edit, msg, wParam, lParam);
@@ -103,7 +106,11 @@ private:
 	LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	{
 		SetWindowTextW(WSTR(IDR_MAINFRAME).c_str());
-		m_prompt = WSTR(m_dual ? IDS_ENTER_NEW_PASSWORD : IDS_ENTER_PASSWORD);
+		ModifyStyle(0, WS_CLIPCHILDREN);
+		const bool changing = !m_dual && ::GetWindow(m_hWnd, GW_OWNER) != nullptr;
+		m_prompt = WSTR(m_dual ? IDS_ENTER_NEW_PASSWORD : changing ? IDS_CURRENT_PASSWORD : IDS_ENTER_PASSWORD);
+		SetDlgItemText(IDOK, WSTR(m_dual ? IDS_PASSWORD_CREATE_ACTION :
+			changing ? IDS_PASSWORD_CONTINUE_ACTION : IDS_PASSWORD_OPEN_ACTION).c_str());
 		SetDlgItemText(IDC_INFOTEXT, m_prompt.c_str());
 		SetDlgItemText(IDC_STATIC_PASSWORD1, WSTR(IDS_PASSWORD).c_str());
 		SetDlgItemText(IDC_STATIC_PASSWORD2, WSTR(IDS_PASSWORD_REPEAT).c_str());
@@ -115,7 +122,7 @@ private:
 			GetDlgItem(IDC_PASSWORD2).ShowWindow(SW_HIDE);
 			GetDlgItem(IDC_STATIC_PASSWORD2).ShowWindow(SW_HIDE);
 		}
-		AddControl(L"Static", IDC_PASSWORD_STATUS, SS_LEFT | SS_NOPREFIX, L"");
+		AddControl(L"Static", IDC_PASSWORD_STATUS, SS_RIGHT | SS_NOPREFIX, L"");
 		AddControl(L"Static", IDC_PASSWORD_CAPS, SS_RIGHT | SS_NOPREFIX, WSTR(IDS_PASSWORD_CAPS_LOCK).c_str());
 		for (size_t i = 0; i < (m_dual ? 2u : 1u); ++i)
 		{
@@ -124,10 +131,10 @@ private:
 			GetDlgItem(kLabel[i]).ModifyStyle(SS_TYPEMASK, SS_LEFT);
 			edit.ModifyStyle(WS_BORDER, 0);
 			edit.ModifyStyleEx(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE | WS_EX_WINDOWEDGE, 0, SWP_FRAMECHANGED);
-			::SetWindowSubclass(edit, EditProc, 0, 0);
+			::SetWindowSubclass(edit, EditProc, 0, reinterpret_cast<DWORD_PTR>(this));
 			AddControl(L"Button", kReveal[i], WS_TABSTOP | BS_OWNERDRAW, WSTR(IDS_PASSWORD_SHOW).c_str());
 			auto reveal = GetDlgItem(kReveal[i]);
-			DialogStyle::PrepareButton(reveal);
+			DialogStyle::PrepareButton(reveal, edit);
 			// Keep the accessible label, edit and reveal command together in tab order.
 			GetDlgItem(kLabel[i]).SetWindowPos(i ? GetDlgItem(kReveal[0]).m_hWnd : HWND_TOP, 0, 0, 0, 0,
 				SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
@@ -139,41 +146,78 @@ private:
 		DialogStyle::PrepareButton(GetDlgItem(IDCANCEL));
 		m_style.Initialize(*this, UseDarkTheme());
 		Layout();
-		CheckCapsLock(*this);
 		CenterWindow(GetParent());
 		GetDlgItem(IDC_PASSWORD1).SetFocus();
 		return FALSE;
 	}
 
+	void ShowFeedback()
+	{
+		const auto& box = m_feedback[m_statusIndex];
+		DialogStyle::Place(GetDlgItem(IDC_PASSWORD_STATUS), box.left, box.top, box.right - box.left, box.bottom - box.top);
+		GetDlgItem(IDC_PASSWORD_STATUS).ShowWindow(m_status ? SW_SHOWNA : SW_HIDE);
+		CheckCapsLock();
+	}
+
 	void Layout(const RECT* suggested = nullptr)
 	{
 		const auto px = [this](int value) { return m_style.Px(value); };
-		const int width = px(412), margin = px(24), content = width - 2 * margin;
+		const auto measure = [this](UINT id) { return DialogStyle::Measure(*this, m_style.body, WSTR(id)); };
+		const auto label = measure(IDS_PASSWORD);
+		const int labelHeight = label.cy;
+		const int margin = px(24), gap = px(12);
+		const int emptyWidth = measure(IDS_PASSWORD_EMPTY).cx;
+		const int capsWidth = measure(IDS_PASSWORD_CAPS_LOCK).cx;
+		int content = (std::max)(px(352), static_cast<int>(label.cx) + gap + (std::max)(capsWidth, emptyWidth));
+		if (m_dual)
+		{
+			const int feedbackWidth = (std::max)({ emptyWidth, static_cast<int>(measure(IDS_PASSWORD_MISMATCH).cx),
+				static_cast<int>(measure(IDS_PASSWORD_READY).cx) });
+			content = (std::max)(content, static_cast<int>(measure(IDS_PASSWORD_REPEAT).cx) + gap + feedbackWidth);
+		}
+		const int width = content + 2 * margin;
 		const int promptHeight = DialogStyle::TextHeight(*this, m_style.heading, m_prompt, content);
 		GetDlgItem(IDC_INFOTEXT).SetFont(m_style.heading, FALSE);
-		DialogStyle::Place(GetDlgItem(IDC_INFOTEXT), margin, margin, content, promptHeight);
-		int y = margin + promptHeight + px(18);
-		DialogStyle::Place(GetDlgItem(IDC_PASSWORD_CAPS), margin + content / 2, y, content / 2, px(21));
+		DialogStyle::Place(GetDlgItem(IDC_INFOTEXT), margin, px(16), content, promptHeight);
+		int y = px(16) + promptHeight + px(18);
+		DialogStyle::Place(GetDlgItem(IDC_PASSWORD_CAPS), margin + content - capsWidth, y, capsWidth, labelHeight);
 		for (size_t i = 0; i < (m_dual ? 2u : 1u); ++i)
 		{
-			DialogStyle::Place(GetDlgItem(kLabel[i]), margin, y, i ? content : content / 2, px(21));
-			y += px(25);
-			const int height = px(38), inset = px(3);
+			const int labelWidth = i ? measure(IDS_PASSWORD_REPEAT).cx : label.cx;
+			DialogStyle::Place(GetDlgItem(kLabel[i]), margin, y, labelWidth + px(2), labelHeight);
+			m_feedback[i] = { margin + labelWidth + gap, y, margin + content, y + labelHeight };
+			y += labelHeight + px(6);
+			const int height = px(40), target = px(32);
+			const int revealX = margin + content - target - (height - target) / 2;
 			m_frames[i] = { margin, y, margin + content, y + height };
-			DialogStyle::Place(GetDlgItem(kEdit[i]), margin + inset, y + inset, content - height - inset, height - 2 * inset);
+			// A borderless single-line EDIT top-aligns its caret. Centre the actual font line.
+			const int x = margin + px(4);
+			DialogStyle::Place(GetDlgItem(kEdit[i]), x, y + (height - labelHeight) / 2, revealX - x, labelHeight);
 			SendDlgItemMessage(kEdit[i], EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(px(8), px(4)));
-			DialogStyle::Place(GetDlgItem(kReveal[i]), margin + content - height, y + inset, height - inset, height - 2 * inset);
-			y += height + px(12);
+			DialogStyle::Place(GetDlgItem(kReveal[i]), revealX, y + (height - target) / 2, target, target);
+			y += height + (m_dual && i == 0 ? px(14) : px(20));
 		}
-		int linesHeight = px(20);
-		for (const UINT message : { IDS_PASSWORD_EMPTY, IDS_PASSWORD_MISMATCH })
-			linesHeight = (std::max)(linesHeight, DialogStyle::TextHeight(*this, m_style.body, WSTR(message), content));
-		DialogStyle::Place(GetDlgItem(IDC_PASSWORD_STATUS), margin, y, content, linesHeight);
-		y += linesHeight + px(10);
-		const int buttonWidth = (content - px(10)) / 2;
+		ShowFeedback();
+		const int buttonWidth = (content - px(8)) / 2;
 		DialogStyle::Place(GetDlgItem(IDOK), margin, y, buttonWidth, px(36));
 		DialogStyle::Place(GetDlgItem(IDCANCEL), width - margin - buttonWidth, y, buttonWidth, px(36));
-		DialogStyle::Resize(*this, width, y + px(36) + margin, suggested);
+		DialogStyle::Resize(*this, width, y + px(36) + px(20), suggested);
+	}
+
+	LRESULT OnFrameClick(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
+	{
+		POINT pt{ static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
+		for (size_t i = 0; i < m_frames.size(); ++i)
+		{
+			if (!::PtInRect(&m_frames[i], pt)) continue;
+			auto edit = GetDlgItem(kEdit[i]);
+			::MapWindowPoints(m_hWnd, edit, &pt, 1);
+			RECT bounds{};
+			edit.GetClientRect(&bounds);
+			return edit.SendMessage(WM_LBUTTONDOWN, wParam, MAKELPARAM(pt.x, bounds.bottom / 2));
+		}
+		handled = FALSE;
+		return 0;
 	}
 
 	LRESULT OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
@@ -202,7 +246,8 @@ private:
 					SetVisible(i, false);
 		}
 		else
-			CheckCapsLock(*this);
+			CheckCapsLock();
+		RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 		handled = FALSE;
 		return 0;
 	}
@@ -214,13 +259,15 @@ private:
 		return 0;
 	}
 
-	void SetStatus(UINT id)
+	void SetStatus(UINT id, size_t index = 0)
 	{
-		if (m_status != id)
-		{
-			m_status = id;
-			SetDlgItemText(IDC_PASSWORD_STATUS, id ? WSTR(id).c_str() : L"");
-		}
+		if (m_status == id && m_statusIndex == index) return;
+		m_status = id;
+		m_statusIndex = index;
+		SetDlgItemText(IDC_PASSWORD_STATUS, id ? WSTR(id).c_str() : L"");
+		ShowFeedback();
+		for (const RECT& frame : m_frames)
+			InvalidateRect(&frame, FALSE);
 	}
 
 	bool Validate(bool submit)
@@ -229,7 +276,7 @@ private:
 		const int second = GetDlgItem(IDC_PASSWORD2).GetWindowTextLength();
 		if (!first || (m_dual && !second))
 		{
-			SetStatus(submit ? (first ? IDS_PASSWORD_MISMATCH : IDS_PASSWORD_EMPTY) : 0);
+			SetStatus(submit ? IDS_PASSWORD_EMPTY : 0, first ? 1 : 0);
 			if (submit)
 				GetDlgItem(first ? IDC_PASSWORD2 : IDC_PASSWORD1).SetFocus();
 			return false;
@@ -241,7 +288,8 @@ private:
 		}
 		if (m_dual && first != second)
 		{
-			SetStatus(IDS_PASSWORD_MISMATCH);
+			// A shorter confirmation is usually still being typed.
+			SetStatus(submit || second > first ? IDS_PASSWORD_MISMATCH : 0, 1);
 			if (submit)
 				GetDlgItem(IDC_PASSWORD2).SetFocus();
 			return false;
@@ -262,7 +310,7 @@ private:
 			m_password = wchar_to_utf8(a.data());
 		SecureZeroMemory(a.data(), a.size() * sizeof(wchar_t));
 		if (m_dual)
-			SetStatus(valid ? IDS_PASSWORD_READY : IDS_PASSWORD_MISMATCH);
+			SetStatus(valid ? IDS_PASSWORD_READY : IDS_PASSWORD_MISMATCH, 1);
 		if (!valid && submit)
 			GetDlgItem(m_dual ? IDC_PASSWORD2 : IDC_PASSWORD1).SetFocus();
 		return valid;
@@ -281,9 +329,10 @@ private:
 		return 0;
 	}
 
-	LRESULT OnFocus(WORD, WORD, HWND, BOOL&)
+	LRESULT OnFocus(WORD code, WORD id, HWND, BOOL&)
 	{
-		Invalidate(FALSE);
+		if (code == EN_SETFOCUS) CheckCapsLock();
+		InvalidateRect(&m_frames[id == IDC_PASSWORD1 ? 0 : 1], FALSE);
 		return 0;
 	}
 
@@ -319,8 +368,9 @@ private:
 		for (size_t i = 0; i < (m_dual ? 2u : 1u); ++i)
 		{
 			const bool focus = ::GetFocus() == GetDlgItem(kEdit[i]);
-			DialogStyle::RoundBox(dc, m_frames[i], m_style.input,
-				focus ? m_style.accent : m_style.border, focus ? m_style.Px(2) : 1, m_style.Px(10), m_style.surface);
+			const bool invalid = m_status && m_status != IDS_PASSWORD_READY && i == m_statusIndex;
+			DialogStyle::DrawField(dc, m_frames[i], m_style.input, m_style.border,
+				invalid ? m_style.error : m_style.accent, m_style.surface, focus || invalid, m_style.dpi);
 		}
 		return 0;
 	}
@@ -335,7 +385,7 @@ private:
 		}
 		const bool reveal = item.CtlID == IDC_PASSWORD_SHOW || item.CtlID == IDC_PASSWORD_SHOW2;
 		const bool visible = reveal && m_visible[item.CtlID == IDC_PASSWORD_SHOW2 ? 1 : 0];
-		m_style.DrawButton(item, reveal ? L"\xE890" : nullptr, visible);
+		m_style.DrawButton(item, reveal, visible);
 		return TRUE;
 	}
 };

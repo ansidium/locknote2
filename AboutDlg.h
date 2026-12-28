@@ -31,6 +31,10 @@ public:
 	BEGIN_MSG_MAP(CAboutDlg)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
+		MESSAGE_HANDLER(WM_ACTIVATE, OnActivate)
+		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		COMMAND_HANDLER(IDC_COPYRIGHT, EN_SETFOCUS, OnFocus)
+		COMMAND_HANDLER(IDC_COPYRIGHT, EN_KILLFOCUS, OnFocus)
 		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColor)
 		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnColor)
 		MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
@@ -43,9 +47,11 @@ private:
 	DialogStyle m_style;
 	bool m_dark{};
 	CWindow m_title, m_fork, m_icon;
+	RECT m_notice{};
 
 	LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	{
+		ModifyStyle(0, WS_CLIPCHILDREN);
 		SetWindowTextW(WSTR(IDS_ABOUT_TITLE).c_str());
 		const auto copyright = WSTR(IDS_COPYRIGHT);
 		const auto split = copyright.find(L"\r\n");
@@ -65,6 +71,8 @@ private:
 		m_title = label(title.c_str(), SS_LEFT | SS_NOPREFIX);
 		m_fork = label(WSTR(IDS_ABOUT_FORK).c_str(), SS_LEFT | SS_NOPREFIX);
 		m_style.Initialize(*this, m_dark);
+		if (!m_style.highContrast)
+			DialogStyle::ApplyExplorerTheme(GetDlgItem(IDC_COPYRIGHT), m_dark);
 		Layout();
 		CenterWindow(GetParent());
 		return TRUE;
@@ -73,23 +81,58 @@ private:
 	void Layout(const RECT* suggested = nullptr)
 	{
 		const auto px = [this](int value) { return m_style.Px(value); };
-		const int width = px(484), margin = px(24), content = width - 2 * margin;
-		const int iconSize = px(42), headingX = margin + iconSize + px(14);
+		const int width = px(488), margin = px(24), content = width - 2 * margin;
+		const int iconSize = px(44), headingX = margin + iconSize + px(14);
 		const int headingWidth = width - margin - headingX;
+		const int titleHeight = DialogStyle::Measure(*this, m_style.heading, L"LockNote").cy;
 		const int subtitleHeight = DialogStyle::TextHeight(*this, m_style.body, WSTR(IDS_ABOUT_FORK), headingWidth);
+		const int textHeight = titleHeight + px(2) + subtitleHeight;
+		const int headerHeight = (std::max)(iconSize, textHeight);
+		const int top = px(18), titleY = top + (headerHeight - textHeight) / 2;
 		m_title.SetFont(m_style.heading, FALSE);
 		const auto icon = ::LoadImageW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDR_MAINFRAME),
 			IMAGE_ICON, iconSize, iconSize, LR_SHARED);
 		m_icon.SendMessage(STM_SETICON, reinterpret_cast<WPARAM>(icon));
-		DialogStyle::Place(m_icon, margin, margin, iconSize, iconSize);
-		DialogStyle::Place(m_title, headingX, margin, headingWidth, px(26));
-		DialogStyle::Place(m_fork, headingX, margin + px(26), headingWidth, subtitleHeight);
-		int y = margin + (std::max)(iconSize, px(26) + subtitleHeight) + px(20);
-		DialogStyle::Place(GetDlgItem(IDC_COPYRIGHT), margin, y, content, px(178));
-		y += px(178) + px(20);
-		DialogStyle::Place(GetDlgItem(IDC_VISIT_WEBSITE), margin, y, content - px(136), px(36));
-		DialogStyle::Place(GetDlgItem(IDOK), width - margin - px(124), y, px(124), px(36));
-		DialogStyle::Resize(*this, width, y + px(36) + margin, suggested);
+		DialogStyle::Place(m_icon, margin, top + (headerHeight - iconSize) / 2, iconSize, iconSize);
+		DialogStyle::Place(m_title, headingX, titleY, headingWidth, titleHeight);
+		DialogStyle::Place(m_fork, headingX, titleY + titleHeight + px(2), headingWidth, subtitleHeight);
+
+		int y = top + headerHeight + px(18);
+		const int inset = px(12), line = DialogStyle::Measure(*this, m_style.body, L"Ag").cy;
+		const int noticeHeight = 10 * line + 2 * inset;
+		m_notice = { margin, y, margin + content, y + noticeHeight };
+		DialogStyle::Place(GetDlgItem(IDC_COPYRIGHT), margin + inset, y + inset, content - inset - px(6), 10 * line);
+		SendDlgItemMessage(IDC_COPYRIGHT, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(0, px(8)));
+		y += noticeHeight + px(18);
+		const int buttonWidth = px(128);
+		DialogStyle::Place(GetDlgItem(IDC_VISIT_WEBSITE), margin, y, content - buttonWidth - px(8), px(36));
+		DialogStyle::Place(GetDlgItem(IDOK), width - margin - buttonWidth, y, buttonWidth, px(36));
+		DialogStyle::Resize(*this, width, y + px(36) + px(20), suggested);
+	}
+
+	LRESULT OnActivate(UINT, WPARAM, LPARAM, BOOL& handled)
+	{
+		RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+		handled = FALSE;
+		return 0;
+	}
+
+	LRESULT OnFocus(WORD, WORD, HWND, BOOL&)
+	{
+		InvalidateRect(&m_notice, FALSE);
+		return 0;
+	}
+
+	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&)
+	{
+		CPaintDC dc(*this);
+		RECT client{};
+		GetClientRect(&client);
+		::FillRect(dc, &client, m_style.background);
+		const bool focus = ::GetFocus() == GetDlgItem(IDC_COPYRIGHT);
+		DialogStyle::RoundBox(dc, m_notice, m_style.input, focus ? m_style.accent : m_style.border,
+			focus ? m_style.Px(2) : 1, m_style.Px(10), m_style.surface);
+		return 0;
 	}
 
 	LRESULT OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
@@ -105,7 +148,13 @@ private:
 		if (message == WM_CTLCOLORSTATIC)
 		{
 			const auto dc = reinterpret_cast<HDC>(wParam);
-			::SetTextColor(dc, reinterpret_cast<HWND>(lParam) == m_fork ? m_style.muted : m_style.foreground);
+			const auto control = reinterpret_cast<HWND>(lParam);
+			::SetTextColor(dc, control == m_fork ? m_style.muted : m_style.foreground);
+			if (control == GetDlgItem(IDC_COPYRIGHT))
+			{
+				::SetBkColor(dc, m_style.input);
+				return reinterpret_cast<LRESULT>(m_style.field.m_hBrush);
+			}
 			::SetBkColor(dc, m_style.surface);
 		}
 		return reinterpret_cast<LRESULT>(m_style.background.m_hBrush);
@@ -128,13 +177,13 @@ private:
 		const HINSTANCE result = ::ShellExecuteW(
 			*this,
 			L"open",
-			L"https://www.steganos.com/en/products/steganos-locknote-2",
+			L"https://github.com/ansidium/locknote2",
 			nullptr,
 			nullptr,
 			SW_SHOWNORMAL);
 		if (reinterpret_cast<INT_PTR>(result) <= 32)
 		{
-			Utils::MessageBox(*this, L"Unable to open the LockNote website.", MB_OK | MB_ICONERROR);
+			Utils::MessageBox(*this, WSTR(IDS_WEBSITE_FAILED), MB_OK | MB_ICONERROR);
 		}
 		return 0;
 	}
