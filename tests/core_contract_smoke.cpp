@@ -473,6 +473,8 @@ namespace
 }
 
 #include "markdown_ranges.h"
+#include "markdown_table.h"
+#include "markdown_editing.h"
 #include "recovery_draft.h"
 
 int RunAesTests();
@@ -481,6 +483,8 @@ int main()
 {
 	int failures = RunAesTests();
 	TestMarkdownRanges(failures);
+	TestMarkdownTables(failures);
+	TestMarkdownEditing(failures);
 	TestRecoveryDraft(failures);
 	for (std::string_view saved : { "a\rb\rc\rd", "a\r\nb\nc\rd", "a\nb\nc\nd", "a\r\nb\r\nc\r\nd" })
 	{

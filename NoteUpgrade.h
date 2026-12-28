@@ -94,7 +94,9 @@ namespace LockNote::Upgrade
 			LOCKNOTEWINTRAITS settings;
 			settings.m_nWindowSizeX = number(L"SIZEX", 0, MAXWORD, 0);
 			settings.m_nWindowSizeY = number(L"SIZEY", 0, MAXWORD, 0);
-			settings.m_nFontSize = number(L"FONTSIZE", 9, 14, 12);
+			settings.m_nFontSize = number(L"FONTSIZE", 9, 48, 12);
+			settings.m_wrap = number(L"WORDWRAP", 0, 1, 1) != 0;
+			settings.m_toolbar = number(L"FORMATBAR", 0, 1, 1) != 0;
 			settings.m_nLangId = number(L"LANGID", 0, MAXWORD, 0);
 			settings.m_nKdfMode = number(L"KDFMODE", 1, 2, static_cast<int>(Core::KdfMode::Scrypt));
 			settings.m_nThemeMode = number(L"THEMEMODE", 0, 2, 0);

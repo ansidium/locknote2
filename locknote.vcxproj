@@ -246,6 +246,13 @@
     <ClInclude Include="DialogStyle.h" />
     <ClInclude Include="aeslayer.h" />
     <ClInclude Include="MarkdownRanges.h" />
+    <ClInclude Include="EditorPatch.h" />
+    <ClInclude Include="EditorTools.h" />
+    <ClInclude Include="MarkdownCommands.h" />
+    <ClInclude Include="MarkdownTableView.h" />
+    <ClInclude Include="MarkdownEditing.h" />
+    <ClInclude Include="MarkdownTable.h" />
+    <ClInclude Include="SettingsDlg.h" />
     <ClInclude Include="LiveMarkdown.h" />
     <ClInclude Include="CommandPalette.h" />
     <ClInclude Include="FileVersion.h" />

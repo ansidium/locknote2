@@ -46,6 +46,7 @@ public static class LockNote2FunctionalSmokeNative {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+    [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT rect, int size);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
     [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
@@ -188,6 +189,46 @@ $Ids = @{
     ID_NOTE_WRAP = 32811
     ID_NOTE_ZOOM_IN = 32812
     ID_NOTE_ZOOM_RESET = 32814
+    IDC_SETTINGS_THEME = 1024
+    IDC_SETTINGS_LIGHT = 1025
+    IDC_SETTINGS_DARK = 1026
+    IDC_SETTINGS_SYSTEM = 1027
+    IDC_SETTINGS_FONT = 1028
+    IDC_SETTINGS_FACE = 1029
+    IDC_SETTINGS_SIZE = 1030
+    IDC_SETTINGS_PREVIEW = 1031
+    IDC_SETTINGS_WRAP = 1032
+    IDC_SETTINGS_TOOLBAR = 1033
+    ID_NOTE_SETTINGS = 32816
+    ID_MD_BAR = 32817
+    ID_MD_HEADINGS = 32818
+    ID_MD_LISTS = 32819
+    ID_MD_TABLE = 32820
+    ID_MD_DELETE = 32821
+    ID_MD_INDENT = 32822
+    ID_MD_OUTDENT = 32823
+    ID_MD_PARAGRAPH = 32824
+    ID_MD_H1 = 32825
+    ID_MD_H2 = 32826
+    ID_MD_BULLET = 32831
+    ID_MD_NUMBER = 32832
+    ID_MD_TASK = 32833
+    ID_MD_ROW_ABOVE = 32834
+    ID_MD_ROW_BELOW = 32835
+    ID_MD_DELETE_ROW = 32836
+    ID_MD_COLUMN_LEFT = 32837
+    ID_MD_COLUMN_RIGHT = 32838
+    ID_MD_DELETE_COLUMN = 32839
+    ID_MD_SELECT_ROW = 32840
+    ID_MD_SELECT_TABLE = 32841
+    ID_MD_ALIGN_LEFT = 32842
+    ID_MD_ALIGN_CENTER = 32843
+    ID_MD_ALIGN_RIGHT = 32844
+    ID_MD_FORMAT_TABLE = 32845
+    ID_MD_DELETE_TABLE = 32846
+    ID_MD_GRID_FIRST = 32847
+    ID_MD_GRID_LAST = 32871
+    IDC_FORMAT_BAR = 1050
     IDC_NOTE_MESSAGE = 1020
     IDC_GOTO_LINE = 1021
     IDC_GOTO_ERROR = 1023
@@ -651,6 +692,7 @@ function Test-ButtonGesture {
 
 function Save-InteractionShot {
     param([IntPtr]$Hwnd, [string]$Path)
+    [void][LockNote2FunctionalSmokeNative]::DwmFlush()
     Save-WindowShot $Hwnd $Path
     Assert-True ([IO.File]::Exists($Path) -and (Get-Item -LiteralPath $Path).Length -gt 0) "Missing screenshot at $Path."
     $interactionShots.Add($Path)
@@ -946,7 +988,7 @@ function Test-NoteUpgrade {
         Assert-True ($null -ne $frame -and $frame -ne [IntPtr]::Zero) "Upgrade needs a clean editor."
         foreach ($result in @("RECOVERY", "BACKUP_EXISTS", "BACKUP_SAVED", "SUCCESS")) {
             [IO.File]::Copy($SourceExe, $target)
-            $fixture = if ($result -eq "BACKUP_SAVED") { [version]"2.2.0.0" } else { [version]"2.3.0.0" }
+            $fixture = if ($result -eq "BACKUP_SAVED") { [version]"2.2.0.0" } else { [version]"2.3.1.0" }
             Assert-True ($native::StampPreviousVersion($SourceExe, $target, $fixture) -and
                 [Diagnostics.FileVersionInfo]::GetVersionInfo($target).FileVersionRaw -eq $fixture -and
                 $version -gt $fixture -and $native::SamePayload($SourceExe, $target)) "Failed to prepare a protected $fixture fixture."
@@ -986,7 +1028,7 @@ function Test-NoteUpgrade {
             $suffix = if ($result -like "BACKUP_*") { "`n`n$backup" } else { "" }
             $expected = @($strings | ForEach-Object { $_["IDS_UPGRADE_$result"] + $suffix })
             $actual = (Get-EditText (Get-ChildById $notice $Ids.IDC_NOTE_MESSAGE)).Replace([string][char]13, "")
-            Assert-True ($expected -ccontains $actual) "Unexpected upgrade response for $result."
+            Assert-True ($expected -ccontains $actual) "Unexpected upgrade response for $result. Received '$actual'."
             Request-EditorClose $notice
             Assert-UiTransition { $native::IsWindowEnabled($frame) } "Upgrade result did not return to the editor."
             if ($blocker) {
@@ -1256,6 +1298,320 @@ function Test-PaletteInteraction {
     Assert-True (-not $native::IsWindowVisible((Get-ChildById $Frame $Ids.FindPanelFindEdit))) "Enter on Cancel executed Find."
 }
 
+function Invoke-NoteButton {
+    param([IntPtr]$Window, [int]$Id)
+    $button = Get-ChildById $Window $Id
+    $native = [LockNote2FunctionalSmokeNative]
+    Assert-True ($native::IsWindowVisible($button) -and $native::IsWindowEnabled($button)) "Button $Id is unavailable."
+    [void]$native::SendMessageW($button, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) # BM_CLICK
+}
+
+function Wait-EditorMenu {
+    param([int]$ProcessId, [int]$ControlId, [string]$Path)
+    $menu = Wait-TestDialog $ProcessId $ControlId 'LockNote2.EditorTools'
+    $item = Get-ChildById $menu $ControlId
+    Assert-UiTransition {
+        $rect = Get-WindowRectValue $item
+        $rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top -and
+            [LockNote2FunctionalSmokeNative]::IsWindowVisible($item)
+    } "Editor menu item $ControlId was not laid out."
+    Assert-WindowInsideDialog $menu $item "Editor menu item $ControlId" 0
+    Save-InteractionShot $menu $Path
+    return $menu
+}
+
+function Test-MarkdownTools {
+    param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor, [string]$ShotPrefix)
+    $native = [LockNote2FunctionalSmokeNative]
+    $bar = Get-ChildById $Frame $Ids.IDC_FORMAT_BAR
+    Assert-True ($native::IsWindowVisible($bar)) "The formatting bar is missing."
+    $title = 'Север 🌊'
+    Set-EditorContent $Editor $title
+    Post-ControlKey $Editor F6
+    Assert-UiTransition {
+        $focus = (Get-InputState $Frame).Focus
+        $focus -ne [IntPtr]::Zero -and (Get-ChildById $bar ($native::GetDlgCtrlID($focus))) -eq $focus
+    } "F6 did not focus the formatting bar."
+    Test-ButtonGesture (Get-InputState $Frame).Focus 'Formatting bar'
+    Post-ControlKey (Get-InputState $Frame).Focus Escape
+    Assert-UiTransition { (Get-InputState $Frame).Focus -eq $Editor } "Escape did not leave the formatting bar."
+    Assert-True ((Get-EditText $Editor) -ceq $title) "Cancelled toolbar press changed the note."
+
+    Invoke-NoteButton $bar $Ids.ID_MD_HEADINGS
+    $menu = Wait-EditorMenu $ProcessId $Ids.ID_MD_H2 "$ShotPrefix-headings.png"
+    Test-ButtonGesture (Get-ChildById $menu $Ids.ID_MD_H2) 'Heading option'
+    Post-ControlKey (Get-InputState $menu).Focus Escape
+    Assert-UiTransition {
+        -not $native::IsWindowVisible($menu) -and (Get-InputState $Frame).Focus -eq $Editor
+    } "Escape did not close the heading choices and return focus."
+    Assert-True ((Get-EditText $Editor) -ceq $title) "Dismissed heading choices changed the note."
+    Post-ControlKey $Editor F6
+    Assert-UiTransition { (Get-InputState $Frame).Focus -ne $Editor } "F6 did not return to the formatting bar."
+    $heading = Get-ChildById $bar $Ids.ID_MD_HEADINGS
+    for ($i = 0; $i -lt 3; $i++) {
+        $focus = (Get-InputState $Frame).Focus
+        if ($focus -eq $heading) { break }
+        Post-ControlKey $focus Right
+        Assert-UiTransition { (Get-InputState $Frame).Focus -ne $focus } "Arrow key did not move toolbar focus."
+    }
+    Post-ControlKey $heading Down
+    $menu = Wait-TestDialog $ProcessId $Ids.ID_MD_H1 'LockNote2.EditorTools'
+    $first = Get-ChildById $menu $Ids.ID_MD_H1
+    Assert-UiTransition { (Get-InputState $menu).Focus -eq $first } "Keyboard menu did not focus H1."
+    Assert-True ($native::PostMessageW($first, $native::WM_KEYDOWN, [IntPtr]13, [IntPtr]1)) "Cannot choose heading."
+    Assert-UiTransition { (Get-EditText $Editor) -ceq "# $title" -and (Get-InputState $Frame).Focus -eq $Editor } "Heading activation failed."
+    Assert-True ($native::PostMessageW($Editor, $native::WM_KEYDOWN, [IntPtr]13, [IntPtr]0x40000001)) "Cannot repeat Enter."
+    Assert-True ($native::PostMessageW($Editor, $native::WM_KEYUP, [IntPtr]13, [IntPtr]([int]0xC0000001))) "Cannot release Enter."
+    Post-ControlKey $Editor F6
+    Assert-UiTransition { (Get-InputState $Frame).Focus -ne $Editor } "Keyboard focus did not return to the bar."
+    Assert-True ((Get-EditText $Editor) -ceq "# $title") "Held Enter inserted a newline after heading selection."
+    Post-ControlKey (Get-InputState $Frame).Focus Escape
+    Assert-UiTransition { (Get-InputState $Frame).Focus -eq $Editor } "Escape did not leave the bar."
+    foreach ($level in 2..6) {
+        Send-Command $Frame ($Ids.ID_MD_H1 + $level - 1)
+        Assert-True ((Get-EditText $Editor) -ceq (('#' * $level) + " $title")) "H$level changed the title."
+    }
+    Send-Command $Frame $Ids.ID_MD_PARAGRAPH
+    Assert-True ((Get-EditText $Editor) -ceq $title) "Paragraph did not restore plain text."
+
+    [void]$native::SendMessageW($Editor, 0x00B1, [IntPtr]0, [IntPtr]5)
+    Assert-True ($native::PostMessageW($Editor, 0x007B, $Editor, [IntPtr](-1))) "Cannot open the editor context menu."
+    $menu = Wait-EditorMenu $ProcessId $Ids.ID_MD_DELETE "$ShotPrefix-editor-menu.png"
+    Invoke-NoteButton $menu $Ids.ID_MD_DELETE
+    Assert-UiTransition { (Get-EditText $Editor) -ceq ' 🌊' } "Delete in the context menu changed the wrong selection."
+    Send-Command $Frame $Ids.ID_EDIT_UNDO
+    Assert-True ((Get-EditText $Editor) -ceq $title) "Undo did not restore the deleted text."
+
+    foreach ($style in @(@($Ids.ID_MARKDOWN_BOLD,'**'), @($Ids.ID_MARKDOWN_ITALIC,'*'), @($Ids.ID_MARKDOWN_STRIKE,'~~'))) {
+        [void]$native::SendMessageW($Editor, 0x00B1, [IntPtr]0, [IntPtr]5)
+        Invoke-NoteButton $bar $style[0]
+        Assert-UiTransition { (Get-EditText $Editor) -ceq ($style[1] + 'Север' + $style[1] + ' 🌊') } "Formatting button $($style[0]) lost Unicode."
+        Invoke-NoteButton $bar $style[0]
+        Assert-UiTransition { (Get-EditText $Editor) -ceq $title } "Repeating formatting did not restore the title."
+    }
+    $plain = "$title`r`nÉcole"
+    Set-EditorContent $Editor $plain
+    [void]$native::SendMessageW($Editor, 0x00B1, [IntPtr]0, [IntPtr](-1))
+    Invoke-NoteButton $bar $Ids.ID_MD_LISTS
+    $menu = Wait-EditorMenu $ProcessId $Ids.ID_MD_BULLET "$ShotPrefix-lists.png"
+    foreach ($id in $Ids.ID_MD_INDENT, $Ids.ID_MD_OUTDENT) {
+        Assert-True (-not $native::IsWindowEnabled((Get-ChildById $menu $id))) "Indentation enabled outside a list."
+    }
+    Invoke-NoteButton $menu $Ids.ID_MD_BULLET
+    $bullets = "- $title`r`n- École"
+    Assert-UiTransition { (Get-EditText $Editor) -ceq $bullets -and (Get-InputState $Frame).Focus -eq $Editor } "Bullet click lost the selection."
+    Post-ControlKey $Editor Tab
+    Assert-UiTransition { (Get-EditText $Editor) -ceq "    - $title`r`n    - École" } "Tab did not indent both bullets."
+    Send-Command $Frame $Ids.ID_MD_OUTDENT
+    Assert-True ((Get-EditText $Editor) -ceq $bullets) "Outdent lost a bullet."
+    Send-Command $Frame $Ids.ID_MD_INDENT
+    Assert-True ((Get-EditText $Editor) -ceq "    - $title`r`n    - École") "Indent command disagreed with Tab."
+    Send-Command $Frame $Ids.ID_MD_OUTDENT
+    Send-Command $Frame $Ids.ID_MD_NUMBER
+    $numbered = "1. $title`r`n2. École"
+    Assert-True ((Get-EditText $Editor) -ceq $numbered) "Numbering lost an item."
+    Send-Command $Frame $Ids.ID_MD_TASK
+    Assert-True ((Get-EditText $Editor) -ceq "- [ ] $title`r`n- [ ] École") "Task conversion lost a line."
+    Send-Command $Frame $Ids.ID_EDIT_UNDO
+    Assert-True ((Get-EditText $Editor) -ceq $numbered) "Undo did not reverse the entire task conversion."
+    foreach ($sample in @(@('- Item','- '), @('9. Item','10. '), @('- [x] Готово','- [ ] '))) {
+        Set-EditorContent $Editor $sample[0]
+        $end = [IntPtr]$sample[0].Length
+        [void]$native::SendMessageW($Editor, 0x00B1, $end, $end)
+        Post-ControlKey $Editor Return
+        Assert-UiTransition { (Get-EditText $Editor) -ceq ($sample[0] + "`r`n" + $sample[1]) } "Enter did not continue $($sample[0])."
+        Post-ControlKey $Editor Return
+        Assert-UiTransition { (Get-EditText $Editor) -ceq ($sample[0] + "`r`n") } "A second Enter did not exit the list."
+    }
+    Set-EditorContent $Editor "## $title`r`n- [x] École`r`n- [ ] Water"
+    Save-InteractionShot $Frame "$ShotPrefix-markdown-tools.png"
+}
+
+function Test-TableTools {
+    param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor, [string]$ShotPrefix)
+    $native = [LockNote2FunctionalSmokeNative]
+    Set-EditorContent $Editor ''
+    Invoke-NoteButton (Get-ChildById $Frame $Ids.IDC_FORMAT_BAR) $Ids.ID_MD_TABLE
+    $grid = Wait-EditorMenu $ProcessId $Ids.ID_MD_GRID_LAST "$ShotPrefix-table-grid.png"
+    foreach ($id in ($Ids.ID_MD_GRID_FIRST)..($Ids.ID_MD_GRID_LAST)) {
+        $cell = Get-ChildById $grid $id
+        Assert-True ($native::IsWindowVisible($cell) -and $native::IsWindowEnabled($cell)) "Missing grid cell $id."
+        Assert-WindowInsideDialog $grid $cell "Grid cell $id" 0
+    }
+    $choice = $Ids.ID_MD_GRID_FIRST + 7 # Two rows, three columns.
+    Test-ButtonGesture (Get-ChildById $grid $choice) 'Table grid'
+    Assert-True ((Get-EditText $Editor) -ceq '') "Cancelled grid press inserted a table."
+    Post-ControlKey (Get-InputState $grid).Focus Home
+    foreach ($index in 0,5,6,7) {
+        if ($index -ne 0) {
+            $key = if ($index -eq 5) { 'Down' } else { 'Right' }
+            Post-ControlKey (Get-InputState $grid).Focus $key
+        }
+        Assert-UiTransition {
+            (Get-InputState $grid).Focus -eq (Get-ChildById $grid ($Ids.ID_MD_GRID_FIRST + $index))
+        } "Grid navigation missed cell $index."
+    }
+    Save-InteractionShot $grid "$ShotPrefix-table-choice.png"
+    # A pointer leaving the grid must restore the keyboard choice.
+    $other = Get-ChildById $grid $Ids.ID_MD_GRID_FIRST
+    [void]$native::SendMessageW($other, $native::WM_MOUSEMOVE, [IntPtr]::Zero, [IntPtr]0x00050005)
+    [void]$native::SendMessageW($other, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
+    Post-ControlKey (Get-ChildById $grid $choice) Return
+    $blank = '|     |     |     |'
+    $table = "$blank`r`n| --- | --- | --- |`r`n$blank`r`n"
+    Assert-UiTransition { (Get-EditText $Editor) -ceq $table -and (Get-InputState $Frame).Focus -eq $Editor } "Grid inserted the wrong table."
+    foreach ($offset in 2,8,14,42) {
+        if ($offset -ne 2) { Post-ControlKey $Editor Tab }
+        Assert-UiTransition {
+            $range = Get-SelectionRange $Editor
+            $range[0] -eq $offset -and $range[1] -eq $offset
+        } "Tab missed table cell at $offset."
+    }
+    Assert-True ((Get-EditText $Editor) -ceq $table) "Tab modified an already formatted table."
+
+    # Keep CR offsets for selections, and compare the actual source returned through WM_GETTEXT.
+    $source = "| A | B |`r`n| --- | --- |`r`n| Лес | 🌊 |`r`n| C | D |"
+    $raw = $source.Replace("`r`n","`r")
+    $caret = [IntPtr]$raw.IndexOf('Лес', [StringComparison]::Ordinal)
+    Set-EditorContent $Editor $source
+    [void]$native::SendMessageW($Editor, 0x00B1, $caret, $caret)
+    Invoke-NoteButton (Get-ChildById $Frame $Ids.IDC_FORMAT_BAR) $Ids.ID_MD_TABLE
+    $menu = Wait-EditorMenu $ProcessId $Ids.ID_MD_ROW_ABOVE "$ShotPrefix-table-menu.png"
+    Invoke-NoteButton $menu $Ids.ID_MD_SELECT_ROW
+    Assert-UiTransition {
+        $range = Get-SelectionRange $Editor
+        $raw.Substring($range[0], $range[1] - $range[0]) -ceq '| Лес | 🌊 |' -and (Get-InputState $Frame).Focus -eq $Editor
+    } "Select row did not preserve the Unicode row."
+    Send-Command $Frame $Ids.ID_MD_SELECT_TABLE
+    $selected = Get-SelectionRange $Editor
+    Assert-True ($selected[0] -eq 0 -and $selected[1] -eq $raw.Length -and (Get-EditText $Editor) -ceq $source) "Select table modified the source."
+
+    foreach ($operation in 'FORMAT_TABLE','ALIGN_LEFT','ALIGN_CENTER','ALIGN_RIGHT','ROW_ABOVE','ROW_BELOW','COLUMN_LEFT','COLUMN_RIGHT','DELETE_ROW','DELETE_COLUMN','DELETE_TABLE') {
+        [void]$native::SendMessageW($Editor, 0x00B1, $caret, $caret)
+        Send-Command $Frame ($Ids["ID_MD_$operation"])
+        $changed = Get-EditText $Editor
+        $rows = $changed -split "`r`n"
+        $valid = switch ($operation) {
+            'FORMAT_TABLE'  { $rows[0] -ceq '| A   | B   |' -and $rows[2].Contains('🌊') }
+            'ALIGN_LEFT'    { $rows[1] -match '^\| :-+ \|' }
+            'ALIGN_CENTER'  { $rows[1] -match '^\| :-+: \|' }
+            'ALIGN_RIGHT'   { $rows[1] -match '^\| -+: \|' }
+            'ROW_ABOVE'     { $rows.Count -eq 5 -and $rows[3].Contains('Лес') }
+            'ROW_BELOW'     { $rows.Count -eq 5 -and $rows[2].Contains('Лес') }
+            'COLUMN_LEFT'   { $rows[2] -match '^\|\s*\|\s*Лес\s*\|\s*🌊\s*\|$' }
+            'COLUMN_RIGHT'  { $rows[2] -match '^\|\s*Лес\s*\|\s*\|\s*🌊\s*\|$' }
+            'DELETE_ROW'    { $rows.Count -eq 3 -and -not $changed.Contains('Лес') -and $rows[2].Contains('D') }
+            'DELETE_COLUMN' { -not $changed.Contains('Лес') -and $rows[2] -match '^\|\s*🌊\s*\|$' }
+            'DELETE_TABLE'  { $changed.Length -eq 0 }
+        }
+        Assert-True $valid "Unexpected table result for $operation."
+        if ($operation -eq 'ALIGN_CENTER') { Save-InteractionShot $Frame "$ShotPrefix-table.png" }
+        Send-Command $Frame $Ids.ID_EDIT_UNDO
+        Assert-True ((Get-EditText $Editor) -ceq $source) "Undo after $operation changed the original table."
+    }
+}
+
+function Set-SettingsChoice {
+    param([IntPtr]$Dialog, [int]$Id, [int]$Index)
+    $native = [LockNote2FunctionalSmokeNative]
+    $combo = Get-ChildById $Dialog $Id
+    $result = $native::SendMessageW($combo, 0x014E, [IntPtr]$Index, [IntPtr]::Zero) # CB_SETCURSEL
+    Assert-True ($result.ToInt32() -eq $Index) "Settings combo $Id rejected index $Index."
+    [void]$native::SendMessageW($Dialog, $native::WM_COMMAND, [IntPtr](0x10000 -bor $Id), $combo) # CBN_SELCHANGE
+}
+
+function Test-EditorSettings {
+    param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor, [string]$ShotPrefix, [string]$Theme)
+    $native = [LockNote2FunctionalSmokeNative]
+    $before = Get-EditText $Editor
+    $bar = Get-ChildById $Frame $Ids.IDC_FORMAT_BAR
+    $selected = $Ids["IDC_SETTINGS_$Theme"]
+    $alternate = if ($Theme -eq 'Dark') { $Ids.IDC_SETTINGS_LIGHT } else { $Ids.IDC_SETTINGS_DARK }
+    $open = {
+        if ($native::IsWindowVisible($bar)) { Invoke-NoteButton $bar $Ids.ID_NOTE_SETTINGS }
+        else { Post-Command $Frame $Ids.ID_NOTE_SETTINGS }
+        $dialog = Wait-TestDialog $ProcessId $Ids.IDC_SETTINGS_THEME
+        Assert-UiTransition {
+            (Get-InputState $dialog).Focus -eq (Get-ChildById $dialog $Ids.IDC_SETTINGS_THEME)
+        } "Settings opened without focus on the theme section."
+        return $dialog
+    }
+    $check = { param($id) Get-ControlState (Get-ChildById $dialog $id) $native::BM_GETCHECK }
+    $choice = { param($id) Get-ControlState (Get-ChildById $dialog $id) 0x0147 } # CB_GETCURSEL
+    $dialog = & $open
+    $face = & $choice $Ids.IDC_SETTINGS_FACE
+    $size = & $choice $Ids.IDC_SETTINGS_SIZE
+    $wrap = & $check $Ids.IDC_SETTINGS_WRAP
+    $faces = Get-ControlState (Get-ChildById $dialog $Ids.IDC_SETTINGS_FACE) 0x0146 # CB_GETCOUNT
+    Assert-True (($face -ge 0) -and ($size -ge 0) -and ($faces -gt 0) -and (& $check $selected) -eq 1 -and
+        (& $check $Ids.IDC_SETTINGS_TOOLBAR) -eq 1) "Settings do not reflect the editor."
+    Save-InteractionShot $dialog "$ShotPrefix-settings.png"
+    foreach ($section in $Ids.IDC_SETTINGS_THEME, $Ids.IDC_SETTINGS_FONT) {
+        $childId = if ($section -eq $Ids.IDC_SETTINGS_THEME) { $selected } else { $Ids.IDC_SETTINGS_PREVIEW }
+        $contents = Get-ChildById $dialog $childId
+        Test-ButtonGesture (Get-ChildById $dialog $section) "Settings section $section"
+        Invoke-NoteButton $dialog $section
+        Assert-True (-not $native::IsWindowVisible($contents)) "Section $section did not collapse."
+    }
+    foreach ($id in $Ids.IDC_SETTINGS_WRAP, $Ids.IDC_SETTINGS_TOOLBAR, $Ids.IDOK, $Ids.IDCANCEL) {
+        $control = Get-ChildById $dialog $id
+        Assert-True ($native::IsWindowVisible($control)) "Collapsing settings hid $id."
+        Assert-WindowInsideDialog $dialog $control "Collapsed settings control $id" 0
+    }
+    Save-InteractionShot $dialog "$ShotPrefix-settings-collapsed.png"
+    foreach ($section in $Ids.IDC_SETTINGS_THEME, $Ids.IDC_SETTINGS_FONT) { Invoke-NoteButton $dialog $section }
+    foreach ($id in $selected, $Ids.IDC_SETTINGS_FACE, $Ids.IDC_SETTINGS_PREVIEW, $Ids.IDC_SETTINGS_TOOLBAR) {
+        $control = Get-ChildById $dialog $id
+        Assert-True ($native::IsWindowVisible($control)) "Expanding settings did not restore $id."
+        Assert-WindowInsideDialog $dialog $control "Settings control $id" 0
+    }
+
+    $nextFace = ($face + 1) % $faces
+    $nextSize = if ($size -eq 5) { 4 } else { 5 }
+    $change = {
+        Invoke-NoteButton $dialog $Ids.IDC_SETTINGS_SYSTEM
+        Assert-True ((& $check $Ids.IDC_SETTINGS_SYSTEM) -eq 1) "System theme did not select."
+        Invoke-NoteButton $dialog $alternate
+        Assert-True ((& $check $alternate) -eq 1 -and (& $check $selected) -eq 0) "Theme choices were not exclusive."
+        Set-SettingsChoice $dialog $Ids.IDC_SETTINGS_FACE $nextFace
+        Set-SettingsChoice $dialog $Ids.IDC_SETTINGS_SIZE $nextSize
+        Invoke-NoteButton $dialog $Ids.IDC_SETTINGS_WRAP
+        Invoke-NoteButton $dialog $Ids.IDC_SETTINGS_TOOLBAR
+    }
+    & $change
+    Save-InteractionShot $dialog "$ShotPrefix-settings-preview.png"
+    Test-ButtonGesture (Get-ChildById $dialog $Ids.IDCANCEL) 'Settings cancel'
+    Post-ControlKey (Get-InputState $dialog).Focus Escape
+    Assert-UiTransition {
+        -not $native::IsWindowVisible($dialog) -and $native::IsWindowVisible($bar) -and (Get-InputState $Frame).Focus -eq $Editor
+    } "Escape did not cancel settings and restore focus."
+
+    $dialog = & $open
+    Assert-True ((& $check $selected) -eq 1 -and (& $check $Ids.IDC_SETTINGS_WRAP) -eq $wrap -and
+        (& $choice $Ids.IDC_SETTINGS_FACE) -eq $face -and (& $choice $Ids.IDC_SETTINGS_SIZE) -eq $size) "Cancelled settings were applied."
+    & $change
+    Post-Command $dialog $Ids.IDOK
+    Assert-UiTransition {
+        -not $native::IsWindowVisible($bar) -and (Get-InputState $Frame).Focus -eq $Editor
+    } "Apply did not hide the toolbar and restore focus."
+    Assert-True ((Get-EditText $Editor) -ceq $before) "Applying settings modified Markdown."
+
+    $dialog = & $open
+    Assert-True ((& $check $alternate) -eq 1 -and (& $check $Ids.IDC_SETTINGS_WRAP) -ne $wrap -and
+        (& $check $Ids.IDC_SETTINGS_TOOLBAR) -eq 0 -and (& $choice $Ids.IDC_SETTINGS_FACE) -eq $nextFace -and
+        (& $choice $Ids.IDC_SETTINGS_SIZE) -eq $nextSize) "Settings did not reflect the applied choices."
+    Invoke-NoteButton $dialog $selected
+    Set-SettingsChoice $dialog $Ids.IDC_SETTINGS_FACE $face
+    Set-SettingsChoice $dialog $Ids.IDC_SETTINGS_SIZE $size
+    Invoke-NoteButton $dialog $Ids.IDC_SETTINGS_WRAP
+    Post-Command $dialog $Ids.IDOK
+    Send-Command $Frame $Ids.ID_MD_BAR
+    Assert-UiTransition {
+        $native::IsWindowVisible((Get-ChildById $Frame $Ids.IDC_FORMAT_BAR)) -and (Get-InputState $Frame).Focus -eq $Editor
+    } "The View command did not restore the toolbar."
+    Assert-True ((Get-EditText $Editor) -ceq $before) "Restoring settings damaged the source."
+}
+
 function Test-PasswordInteraction {
     param([int]$ProcessId, [IntPtr]$Frame, [IntPtr]$Editor)
     $native = [LockNote2FunctionalSmokeNative]
@@ -1341,6 +1697,18 @@ function Test-PasswordDialogTheme {
         Add-StepResult "find-interaction-$suffix" "passed" "Tab through Find, $openKey to open options, Down, two-stage Escape, focus return, nine cancelled presses and one Replace all on held Enter."
         Test-PaletteInteraction $themeProcess.Id $themeHwnd $prefix
         Add-StepResult "palette-interaction-$suffix" "passed" "Arrow and page navigation, empty state, cancelled press, Enter on Cancel and Escape."
+        $original = Get-EditText $themeEditor
+        $selection = Get-SelectionRange $themeEditor
+        Assert-UiTransition { (Get-InputState $themeHwnd).Focus -eq $themeEditor } "The editor did not regain focus before testing tools."
+        Test-MarkdownTools $themeProcess.Id $themeHwnd $themeEditor $prefix
+        Add-StepResult "markdown-tools-$suffix" "passed" "F6, menus, pointer cancellation, Unicode headings, list continuation, Tab, task conversion and undo."
+        Test-TableTools $themeProcess.Id $themeHwnd $themeEditor $prefix
+        Add-StepResult "table-tools-$suffix" "passed" "Grid insert, Tab through cells, selection, rows, columns, alignment, formatting, deletion and undo."
+        Test-EditorSettings $themeProcess.Id $themeHwnd $themeEditor $prefix $suffix
+        Add-StepResult "settings-$suffix" "passed" "Collapsed and expanded sections, theme, font, wrapping and toolbar changes, Escape, Apply and restoration."
+        Set-EditorContent $themeEditor $original
+        [void][LockNote2FunctionalSmokeNative]::SendMessageW($themeEditor, 0x00B1, [IntPtr]$selection[0], [IntPtr]$selection[1])
+        Assert-True ((Get-EditText $themeEditor) -ceq $original -and (Get-InputState $themeHwnd).Focus -eq $themeEditor) "Tool tests did not restore the editor."
         Test-PasswordInteraction $themeProcess.Id $themeHwnd $themeEditor
         Add-StepResult "password-interaction-$suffix" "passed" "Tab, Space, Enter, independent masking on held Enter, cancelled presses and Escape preserved the note."
         Request-EditorClose $themeHwnd

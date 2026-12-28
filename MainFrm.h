@@ -57,6 +57,9 @@ enum class ThemeMode : int
 };
 
 #include "CommandPalette.h"
+#include "SettingsDlg.h"
+#include "EditorTools.h"
+#include "MarkdownCommands.h"
 
 class CMainFrame 
 	: public CFrameWindowImpl<CMainFrame>, public CMessageFilter, public CIdleHandler
@@ -146,7 +149,8 @@ public:
 	{
 		if (m_ignoreEditNotifications || m_composing) return;
 		if (message == WM_CUT || message == WM_PASTE || message == WM_CLEAR || message == EM_REPLACESEL ||
-			message == WM_SETTEXT || message == EM_SETSEL || message == WM_IME_STARTCOMPOSITION ||
+			message == WM_SETTEXT || (message == EM_SETSEL && (m_view.SendMessage(EM_GETEVENTMASK) & ENM_CHANGE)) ||
+			message == WM_IME_STARTCOMPOSITION ||
 			message == WM_LBUTTONDOWN || (message == WM_KEYDOWN && key >= VK_PRIOR && key <= VK_DOWN))
 			FinishTyping();
 		else if (!m_typing && (message == WM_CHAR || (message == WM_KEYDOWN && (key == VK_DELETE || key == VK_BACK))))
@@ -155,6 +159,10 @@ public:
 
 	CEdit m_view;
 	LockNote::LiveMarkdown m_markdown;
+	LockNote::EditorTools m_formatBar, m_editorMenu;
+	bool m_showFormatBar{ true };
+	WPARAM m_toolActivationKey{};
+	int m_formatHeight{};
 	static constexpr UINT_PTR kMarkdownTimer = 0xE931;
 	bool m_markdownChanged{};
 	bool m_composing{};
@@ -334,9 +342,18 @@ public:
 
 	virtual BOOL PreTranslateMessage(MSG* pMsg)
 	{
-		if (!pMsg)
+		if (!pMsg) return FALSE;
+		// A command returns focus to RichEdit before the user releases the key.
+		if (m_toolActivationKey && pMsg->wParam == m_toolActivationKey)
 		{
-			return FALSE;
+			if (pMsg->message == WM_KEYDOWN && (pMsg->lParam & (1L << 30))) return TRUE;
+			if (pMsg->message == WM_KEYUP || pMsg->message == WM_KEYDOWN) m_toolActivationKey = 0;
+		}
+		if (m_editorMenu.Filter(*pMsg) || m_formatBar.Filter(*pMsg))
+		{
+			if (pMsg->message == WM_KEYDOWN && (pMsg->wParam == VK_RETURN || pMsg->wParam == VK_SPACE))
+				m_toolActivationKey = pMsg->wParam;
+			return TRUE;
 		}
 		if (m_isFindPanelOptionsPopupVisible)
 		{
@@ -389,6 +406,22 @@ public:
 			}
 
 			const HWND hFocus = ::GetFocus();
+			if (hFocus == m_view.m_hWnd && !ctrlPressed && !m_composing && !(::GetKeyState(VK_MENU) & 0x8000))
+			{
+				if (pMsg->wParam == VK_F6 && m_formatBar.Open())
+				{
+					m_formatBar.FocusFirst();
+					return TRUE;
+				}
+				if ((pMsg->wParam == VK_TAB || (pMsg->wParam == VK_RETURN && !shiftPressed)) &&
+					EditMarkdown(static_cast<int>(pMsg->wParam), shiftPressed)) return TRUE;
+				if (pMsg->wParam == VK_TAB && shiftPressed) return TRUE;
+				if ((pMsg->wParam == VK_F10 && shiftPressed) || pMsg->wParam == VK_APPS)
+				{
+					EditorContext(-1);
+					return TRUE;
+				}
+			}
 			if (m_isFindPanelVisible && hFocus && IsFindPanelControl(hFocus) && !ctrlPressed)
 			{
 				const bool popup = m_isFindPanelOptionsPopupVisible;
@@ -547,6 +580,8 @@ public:
 		COMMAND_ID_HANDLER(ID_MARKDOWN_BOLD, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_ITALIC, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_STRIKE, OnMarkdownEmphasis)
+		COMMAND_ID_HANDLER(ID_NOTE_SETTINGS, OnNoteSettings)
+		COMMAND_RANGE_HANDLER(ID_MD_BAR, ID_MD_GRID_LAST, OnEditorCommand)
 		COMMAND_ID_HANDLER(ID_VIEW_COMMAND_PALETTE, OnViewCommandPalette)
 		COMMAND_ID_HANDLER(ID_THEME_SYSTEM, OnChangeTheme)
 		COMMAND_ID_HANDLER(ID_THEME_LIGHT, OnChangeTheme)
@@ -659,6 +694,178 @@ public:
 		return 0;
 	}
 
+	void ShowEditorMenu(int kind, RECT anchor, bool keyboard, bool nested = false)
+	{
+		if (!m_view.m_hWnd || m_composing) return;
+		m_view.SetFocus();
+		FinishTyping();
+		int first{}, last{};
+		m_view.GetSel(first, last);
+		const auto length = LockNote::EditorLength(m_view);
+		LockNote::EditorTools::State state{ CanUndoNote(), CanRedoNote(), first != last, length > 0,
+			::IsClipboardFormatAvailable(CF_UNICODETEXT) != FALSE };
+		if ((!kind || kind == ID_MD_TABLE || kind == ID_MD_LISTS) && length > 0 && static_cast<size_t>(length) <= LockNote::Markdown::MaxChars)
+		{
+			auto source = LockNote::EditorText(m_view);
+			last = (std::min)(last, static_cast<int>(source.size()));
+			if (kind == ID_MD_LISTS)
+			{
+				using A = LockNote::MarkdownEditing::Action;
+				const auto status = LockNote::MarkdownEditing::InspectLists(source, first, last);
+				state.indent = status.indent;
+				state.outdent = status.outdent;
+				state.currentList = status.kind == A::Bullet ? ID_MD_BULLET :
+					status.kind == A::Number ? ID_MD_NUMBER : status.kind == A::Task ? ID_MD_TASK : 0;
+			}
+			else if (auto cell = LockNote::MarkdownTable::Locate(source, first, last))
+			{
+				state.rows = cell->rows;
+				state.columns = cell->columns;
+			}
+			CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		}
+		m_editorMenu.Popup(kind, anchor, state, keyboard, nested);
+	}
+
+	void EditorContext(LPARAM point)
+	{
+		const bool keyboard = point == -1;
+		POINT pt{ GET_X_LPARAM(point), GET_Y_LPARAM(point) };
+		if (keyboard)
+		{
+			::GetCaretPos(&pt);
+			pt.y += m_editorBaseMarginPx;
+			::ClientToScreen(m_view, &pt);
+		}
+		else
+		{
+			POINT where = pt;
+			::ScreenToClient(m_view, &where);
+			const auto at = m_view.SendMessage(EM_CHARFROMPOS, 0, reinterpret_cast<LPARAM>(&where));
+			int a{}, b{};
+			m_view.GetSel(a, b);
+			if (at >= 0 && (at < a || at > b || a == b))
+				m_view.SetSel(static_cast<int>(at), static_cast<int>(at));
+		}
+		ShowEditorMenu(0, {pt.x, pt.y, pt.x, pt.y}, keyboard);
+	}
+
+	bool EditMarkdown(int id, bool backwards = false)
+	{
+		using namespace LockNote;
+		if (!CanFormatMarkdown() || m_composing || m_ignoreEditNotifications ||
+			static_cast<size_t>(EditorLength(m_view)) > Markdown::MaxChars) return false;
+		int first{}, last{};
+		m_view.GetSel(first, last);
+		auto source = EditorText(m_view);
+		// RichEdit includes a virtual final paragraph when selecting all.
+		last = (std::min)(last, static_cast<int>(source.size()));
+		auto patch = GetMarkdownPatch(source, first, last, id, backwards);
+		CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		if (!patch) return false;
+
+		FinishTyping();
+		auto& p = *patch;
+		const size_t length = source.size() - (p.end - p.start) + p.text.size();
+		if (length > Markdown::MaxChars || p.selectionStart < 0 || p.selectionEnd < p.selectionStart ||
+			static_cast<size_t>(p.selectionEnd) > length)
+		{
+			CryptoPP::SecureWipeBuffer(p.text.data(), p.text.size());
+			::MessageBeep(MB_ICONWARNING);
+			return true;
+		}
+		ApplyEditorEdit(p.start, p.end, p.text, {p.selectionStart, p.selectionEnd}, length);
+		CryptoPP::SecureWipeBuffer(p.text.data(), p.text.size());
+		return true;
+	}
+
+	void ApplyEditorEdit(long first, long last, std::wstring_view text, CHARRANGE selection, size_t length)
+	{
+		const bool changed = first != last || !text.empty();
+		// Make one undo entry, retaining the original caret rather than the replaced range.
+		m_ignoreEditNotifications = true;
+		bool success = true;
+		if (changed)
+		{
+			m_view.SetSel(first, last, TRUE);
+			success = LockNote::LoadEditorText(m_view, text, true) && static_cast<size_t>(LockNote::EditorLength(m_view)) == length;
+		}
+		if (success) m_view.SetSel(selection.cpMin, selection.cpMax, TRUE);
+		m_ignoreEditNotifications = false;
+		if (!success)
+		{
+			SetViewTextWithoutTracking(m_currentBuffer.m_strText, &m_currentBuffer);
+			m_view.SetModify(m_currentBuffer.m_strText != m_text);
+			::MessageBeep(MB_ICONWARNING);
+			return;
+		}
+		if (changed)
+		{
+			BOOL handled{};
+			OnChange(0, 0, m_view, handled);
+			FinishTyping();
+		}
+		RefreshMarkdown(false);
+		m_view.SendMessage(EM_SCROLLCARET);
+	}
+
+	LRESULT OnEditorCommand(WORD source, WORD id, HWND origin, BOOL&)
+	{
+		if (m_composing) return 0;
+		if (id == ID_MD_BAR)
+		{
+			m_showFormatBar = !m_showFormatBar;
+			m_bTraitsChanged = true;
+			LayoutMainControls();
+			return 0;
+		}
+		if (id == ID_MD_HEADINGS || id == ID_MD_LISTS || id == ID_MD_TABLE)
+		{
+			RECT anchor{};
+			HWND button = origin ? origin : m_formatBar.Open() ? m_formatBar.GetDlgItem(id).m_hWnd : nullptr;
+			if (!button || !::GetWindowRect(button, &anchor))
+			{
+				::GetWindowRect(m_view, &anchor);
+				anchor.bottom = anchor.top;
+			}
+			ShowEditorMenu(id, anchor, !origin || source == 1, m_editorMenu.Contains(origin));
+			return 0;
+		}
+		m_view.SetFocus();
+		if (id == ID_MD_DELETE) m_view.SendMessage(WM_CLEAR);
+		else if (!EditMarkdown(id)) ::MessageBeep(MB_ICONWARNING);
+		return 0;
+	}
+
+	LRESULT OnNoteSettings(WORD, WORD, HWND, BOOL&)
+	{
+		FinishTyping();
+		CSettingsDlg dlg({ ParseThemeMode(m_nThemeMode), m_strFontName, m_nFontSize, IsWordWrapEnabled(), m_showFormatBar },
+			m_isDarkThemeApplied, IsSystemDarkThemeEnabled());
+		if (dlg.DoModal(m_hWnd) == IDOK)
+		{
+			const auto& s = dlg.Value();
+			if (s.theme != ParseThemeMode(m_nThemeMode) || s.font != m_strFontName ||
+				s.size != m_nFontSize || s.wrap != IsWordWrapEnabled() || s.toolbar != m_showFormatBar)
+			{
+				m_bTraitsChanged = true;
+				m_nThemeMode = static_cast<int>(s.theme);
+				m_strFontName = s.font;
+				m_nFontSize = s.size;
+				m_showFormatBar = s.toolbar;
+				SetWordWrapEnabled(s.wrap);
+				RebuildEditorFont(static_cast<int>(GetWindowDpiValue(m_hWnd)));
+				CheckFontSize();
+				CheckFontTypeFace();
+				UpdateThemeMenuChecks();
+				ApplyTheme();
+				LayoutMainControls();
+			}
+		}
+		m_view.SetFocus();
+		return 0;
+	}
+
 	LRESULT OnMarkdownEmphasis(WORD, WORD command, HWND, BOOL&)
 	{
 		if (!CanFormatMarkdown()) return 0;
@@ -669,7 +876,8 @@ public:
 		const int width = command == ID_MARKDOWN_ITALIC ? 1 : 2;
 		// A range starting after blank paragraphs can shift in RichEdit. Read from offset zero. EDIT offsets are UTF-16 code units.
 		const int length = LockNote::EditorLength(m_view);
-		if (first < 0 || last < first || last > length) return 0;
+		last = (std::min)(last, length);
+		if (first < 0 || last < first) return 0;
 		const int end = last + (std::min)(length - last, 3);
 		// Leave room on both sides to wrap the selection in this same wiped buffer.
 		CryptoPP::SecBlock<wchar_t> buffer(static_cast<size_t>(end) + 2 * width + 1);
@@ -702,12 +910,10 @@ public:
 		std::fill_n(text + last, padding, marker);
 		text[last + padding] = L'\0';
 
-		// FinishTyping saved the selection before expanding it over the markers.
-		if (remove) m_view.SetSel(first - width, last + width);
-		LockNote::LoadEditorText(m_view, replacement, true);
 		const int shift = remove ? -width : width;
-		m_view.SetSel(first + shift, last + shift);
-		FinishTyping();
+		const int margin = remove ? width : 0;
+		ApplyEditorEdit(first - margin, last + margin, {replacement, static_cast<size_t>(last - first + 2 * padding)},
+			{first + shift, last + shift}, static_cast<size_t>(length + 2 * shift));
 		return 0;
 	}
 
@@ -730,6 +936,8 @@ public:
 		wintraits.m_nLangId = m_nLanguage;
 		wintraits.m_nKdfMode = static_cast<int>(m_kdfMode);
 		wintraits.m_nThemeMode = m_nThemeMode;
+		wintraits.m_wrap = m_isWordWrapEnabled;
+		wintraits.m_toolbar = m_showFormatBar;
 		wintraits.m_strFontName = m_strFontName;
 		return Utils::SaveTextToFile(path, text, password, *this, &wintraits, m_isDarkThemeApplied, runningVersion, allowOverwrite);
 	}
@@ -925,6 +1133,7 @@ public:
 	LRESULT OnNoteWrap(WORD, WORD, HWND, BOOL&)
 	{
 		SetWordWrapEnabled(!IsWordWrapEnabled());
+		m_bTraitsChanged = true;
 		return 0;
 	}
 
@@ -1249,6 +1458,11 @@ public:
 				}
 				if (uMsg == WM_KILLFOCUS || (uMsg == WM_KEYUP && wParam == VK_CONTROL))
 					self->m_zoomWheelDelta = 0;
+				if (uMsg == WM_CONTEXTMENU)
+				{
+					self->EditorContext(lParam);
+					return 0;
+				}
 				self->BeforeHistoryEdit(uMsg, wParam);
 				if (uMsg == WM_IME_STARTCOMPOSITION) self->m_composing = true;
 				if (uMsg == WM_IME_ENDCOMPOSITION)
@@ -1286,12 +1500,14 @@ public:
 				}
 			}
 			if ((uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) && self && hWnd == self->m_view.m_hWnd &&
-				self->m_showEditorHint && ::GetWindowTextLengthW(hWnd) == 0)
+				(self->m_showEditorHint || (!self->m_markdownChanged && self->m_markdown.hasTables())))
 			{
 				HDC dc = wParam ? reinterpret_cast<HDC>(wParam) : ::GetDC(hWnd);
 				if (dc)
 				{
-					self->DrawEditorHint(dc);
+					if (self->m_showEditorHint && ::GetWindowTextLengthW(hWnd) == 0) self->DrawEditorHint(dc);
+					else if (!self->m_markdownChanged)
+						self->m_markdown.drawTables(hWnd, dc, self->m_findPanelAccentColor, self->m_viewBackgroundColor, self->m_findPanelInputBorderColor);
 					if (!wParam)
 					{
 						::ReleaseDC(hWnd, dc);
@@ -1453,6 +1669,7 @@ public:
 
 	void ApplyThemeToWindows()
 	{
+		RefreshEditorTools();
 		DialogStyle::ApplyExplorerTheme(m_hWnd, m_isDarkThemeApplied);
 		ApplyEditorViewTheme();
 		NormalizeStatusBarStyles();
@@ -3253,7 +3470,7 @@ public:
 		}
 
 		const int clientWidth = rcClient.right - rcClient.left;
-		const int areaTop = m_nTopBarHeight;
+		const int areaTop = m_nTopBarHeight + m_formatHeight;
 		const int areaHeight = GetFindPanelAreaHeightForDpi(dpiY);
 		const int panelWidth = clientWidth;
 		m_findPanelRect = { 0, areaTop, panelWidth, areaTop + areaHeight };
@@ -3443,6 +3660,14 @@ public:
 		::InvalidateRect(m_hWnd, &invalidateRect, FALSE);
 	}
 
+	void RefreshEditorTools()
+	{
+		if (!m_view.m_hWnd || !m_fontToolbarIcons.m_hFont) return;
+		m_formatBar.Initialize(*this, m_view, m_isDarkThemeApplied, m_fontToolbarIcons, false);
+		m_editorMenu.Initialize(*this, m_view, m_isDarkThemeApplied, m_fontToolbarIcons, true);
+		LayoutMainControls();
+	}
+
 	void LayoutMainControls()
 	{
 		if (!m_hWnd || !m_view.m_hWnd)
@@ -3489,8 +3714,11 @@ public:
 			}
 		}
 
+		m_editorMenu.Dismiss();
+		m_formatHeight = m_formatBar.LayoutBar(m_nTopBarHeight, clientWidth, m_showFormatBar);
+		m_formatBar.SetHistory(!m_undo.empty(), !m_redo.empty());
 		LayoutFindPanelControls(rcClient, dpiX, dpiY);
-		const int editTop = m_nTopBarHeight + GetFindPanelAreaHeightForDpi(dpiY) + m_editorBaseMarginPx;
+		const int editTop = m_nTopBarHeight + m_formatHeight + GetFindPanelAreaHeightForDpi(dpiY) + m_editorBaseMarginPx;
 		const int editLeft = 0;
 		const int editRight = clientWidth;
 		const int editBottom = clientHeight - statusHeight;
@@ -4023,6 +4251,8 @@ public:
 			{ ID_NOTE_GOTO, editPrefix + WSTR(IDS_NOTE_GOTO), L"go to line ctrl+g" },
 			{ ID_NOTE_DATE, editPrefix + WSTR(IDS_NOTE_DATE), L"time date f5" },
 			{ ID_NOTE_WRAP, viewPrefix + WSTR(IDS_NOTE_WRAP), L"word wrap" },
+			{ ID_NOTE_SETTINGS, viewPrefix + WSTR(IDS_NOTE_SETTINGS), L"settings Ctrl+," },
+			{ ID_MD_BAR, viewPrefix + WSTR(IDS_SETTINGS_TOOLBAR), L"formatting toolbar" },
 			{ ID_NOTE_ZOOM_IN, viewPrefix + WSTR(IDS_NOTE_ZOOM_IN), L"zoom in ctrl++" },
 			{ ID_NOTE_ZOOM_OUT, viewPrefix + WSTR(IDS_NOTE_ZOOM_OUT), L"zoom out ctrl+-" },
 			{ ID_NOTE_ZOOM_RESET, viewPrefix + WSTR(IDS_NOTE_ZOOM_RESET), L"zoom reset ctrl+0" },
@@ -4034,6 +4264,9 @@ public:
 			items.push_back({ ID_FILE_UPGRADE, filePrefix + WSTR(IDS_UPGRADE_MENU), L"upgrade update exe" });
 		if (CanFormatMarkdown())
 		{
+			items.push_back({ ID_MD_HEADINGS, editPrefix + WSTR(IDS_MD_HEADING), L"markdown heading" });
+			items.push_back({ ID_MD_LISTS, editPrefix + WSTR(IDS_MD_LISTS), L"markdown lists" });
+			items.push_back({ ID_MD_TABLE, editPrefix + WSTR(IDS_MD_TABLE), L"markdown table" });
 			items.push_back({ ID_MARKDOWN_BOLD, editPrefix + L"**Aa**    Ctrl+B", L"markdown bold strong полужирный жирный" });
 			items.push_back({ ID_MARKDOWN_ITALIC, editPrefix + L"*Aa*    Ctrl+I", L"markdown italic emphasis курсив" });
 			items.push_back({ ID_MARKDOWN_STRIKE, editPrefix + L"~~Aa~~    Ctrl+Shift+X", L"markdown strikethrough зачеркнуть зачёркнутый" });
@@ -4520,8 +4753,13 @@ public:
 		return 0;
 	}
 
-	LRESULT OnContextMenu(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM lParam, BOOL& bHandled)
+	LRESULT OnContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 	{
+		if (reinterpret_cast<HWND>(wParam) == m_view.m_hWnd)
+		{
+			EditorContext(lParam);
+			return 0;
+		}
 		if (!UseCustomTitleBar())
 		{
 			bHandled = FALSE;
@@ -4645,7 +4883,10 @@ public:
 			::EnableMenuItem(edit, ID_NOTE_REDO, MF_BYCOMMAND | (CanRedoNote() ? MF_ENABLED : MF_GRAYED));
 		}
 		if (const HMENU view = ::GetSubMenu(GetMainMenuHandle(), 2))
+		{
 			::CheckMenuItem(view, ID_NOTE_WRAP, MF_BYCOMMAND | (IsWordWrapEnabled() ? MF_CHECKED : MF_UNCHECKED));
+			::CheckMenuItem(view, ID_MD_BAR, MF_BYCOMMAND | (m_showFormatBar ? MF_CHECKED : MF_UNCHECKED));
+		}
 		if (const HMENU file = ::GetSubMenu(GetMainMenuHandle(), 0))
 			::EnableMenuItem(file, ID_FILE_UPGRADE, MF_BYCOMMAND | (CanUpgradeNote() ? MF_ENABLED : MF_GRAYED));
 		bHandled = TRUE;
@@ -4692,6 +4933,7 @@ public:
 
 	void UpdateStatusBar()
 	{
+		m_formatBar.SetHistory(!m_undo.empty(), !m_redo.empty());
 		if (!m_view.m_hWnd)
 		{
 			return;
@@ -4753,7 +4995,6 @@ public:
 			menu.CheckMenuItem(ID_VIEW_FONTSIZE_14, MF_CHECKED);
 			break;
 		case 10:
-		default:
 			menu.CheckMenuItem(ID_VIEW_FONTSIZE_10, MF_CHECKED);
 		};
 	}
@@ -5455,7 +5696,8 @@ public:
 
 	LRESULT OnFileSave(WORD, WORD, HWND, BOOL&)
 	{
-		const auto text = GetText();
+		FinishTyping();
+		const auto& text = m_currentBuffer.m_strText;
 		if (text != m_text || m_passwordChanged || m_kdfChanged || (m_documentPath.empty() && m_bTraitsChanged))
 		{
 			SaveCurrentDocument(text);
@@ -5474,7 +5716,8 @@ public:
 		}
 		const std::wstring path = dlg.m_szFileName;
 		const std::string name = wstring_to_utf8(path);
-		const auto text = GetText();
+		FinishTyping();
+		const auto& text = m_currentBuffer.m_strText;
 		const bool modern = LockNote::Core::FileDocumentService::HasModernDocumentExtension(path);
 		const bool plaintext = Utils::IsPlainTextPath(name);
 		const bool executable = HasExtension(name, ".exe");
@@ -5515,7 +5758,8 @@ public:
 	{
 		bHandled = TRUE;
 		CaptureCurrentWindowSizeIfRestored();
-		const auto text = GetText();
+		FinishTyping();
+		const auto& text = m_currentBuffer.m_strText;
 		if (m_text != text || m_passwordChanged || (m_kdfChanged && !m_password.empty()))
 		{
 			const int choice = Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_CHANGES), MB_YESNOCANCEL | MB_ICONQUESTION, ShouldUseDarkTheme());
@@ -5661,6 +5905,7 @@ public:
 		}
 
 		RebuildScaledUiForDpi(dpiY);
+		RefreshEditorTools();
 		ApplyTheme();
 		UpdateWindowFrameStyle();
 		UpdateCustomChromeFrame();
@@ -5812,6 +6057,11 @@ public:
 			m_hasPreparedInitialWindowSize = true;
 			EnsureFindPanelControlsCreated();
 			RebuildScaledUiForDpi(dpi);
+			if (!m_isWordWrapEnabled)
+			{
+				m_isWordWrapEnabled = true;
+				SetWordWrapEnabled(false);
+			}
 			UpdateFindPanelVisibility();
 
 			if (m_restored || !m_text.empty())
@@ -5926,10 +6176,15 @@ public:
 		put(edit, ID_EDIT_REPLACE_PANEL, GetReplaceMenuCaption(), ID_EDIT_SELECT_ALL);
 		put(edit, ID_NOTE_GOTO, WSTR(IDS_NOTE_GOTO) + L"\tCtrl+G", ID_EDIT_SELECT_ALL);
 		put(edit, ID_NOTE_DATE, WSTR(IDS_NOTE_DATE) + L"\tF5");
+		put(edit, ID_MD_HEADINGS, WSTR(IDS_MD_HEADING));
+		put(edit, ID_MD_LISTS, WSTR(IDS_MD_LISTS));
+		put(edit, ID_MD_TABLE, WSTR(IDS_MD_TABLE));
+		put(view, ID_MD_BAR, WSTR(IDS_SETTINGS_TOOLBAR));
 		put(view, ID_NOTE_WRAP, WSTR(IDS_NOTE_WRAP));
 		put(view, ID_NOTE_ZOOM_IN, WSTR(IDS_NOTE_ZOOM_IN) + L"\tCtrl++");
 		put(view, ID_NOTE_ZOOM_OUT, WSTR(IDS_NOTE_ZOOM_OUT) + L"\tCtrl+-");
 		put(view, ID_NOTE_ZOOM_RESET, WSTR(IDS_NOTE_ZOOM_RESET) + L"\tCtrl+0");
+		put(view, ID_NOTE_SETTINGS, WSTR(IDS_NOTE_SETTINGS) + L"\tCtrl+,");
 	}
 
 	void ConfigureThemeMenu()
@@ -6393,10 +6648,8 @@ public:
 				return;
 			}
 			FinishTyping();
-			m_view.SetSelAll();
-			LockNote::LoadEditorText(m_view, result, true);
-			m_view.SetSel(0, 0);
-			UpdateStatusBar();
+			ApplyEditorEdit(0, static_cast<long>(document.size()), result, {0, 0}, result.size());
+			CryptoPP::SecureWipeBuffer(result.data(), result.size());
 		}
 		UpdateFindPanelMatchStats(std::wstring::npos);
 	}

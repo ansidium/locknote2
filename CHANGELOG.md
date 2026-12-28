@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.2 - 2026-12-29
+
+- Right-click for quick edits and commands that match the selection or table.
+- Format text from the toolbar and preview six heading levels. F6 focuses the toolbar.
+- Insert Markdown tables from a grid, edit rows and columns, and move between cells with Tab or Shift+Tab.
+- Continue numbered lists, bullets and tasks with Enter. Press Enter on an empty item to finish.
+- Press Ctrl+, to preview fonts, switch themes and change wrapping or toolbar visibility. Saved EXE notes keep those preferences.
+
 ## 2.3.1 - 2026-12-29
 
 - Update a closed EXE note from 2.2.0 or 2.3.0 via **File → Update another EXE note…** in a blank copy of 2.3.1. The note keeps its password. Choose **Keep a backup (.bak)** to retain the original after verification.

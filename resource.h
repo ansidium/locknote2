@@ -184,6 +184,94 @@
 #define ID_FILE_UPGRADE                 32807
 #define ID_VIEW_COMMAND_PALETTE         32803
 
+#define IDD_SETTINGS                    312
+#define IDS_NOTE_SETTINGS               313
+#define IDS_SETTINGS_TOOLBAR            314
+#define IDS_SETTINGS_EDITOR             315
+#define IDS_SETTINGS_PREVIEW            316
+#define IDS_SETTINGS_SAMPLE             317
+#define IDS_SETTINGS_APPLY              318
+#define IDS_SETTINGS_FAMILY             319
+#define IDS_SETTINGS_ON                 320
+#define IDS_SETTINGS_OFF                321
+#define IDC_SETTINGS_THEME              1024
+#define IDC_SETTINGS_LIGHT              1025
+#define IDC_SETTINGS_DARK               1026
+#define IDC_SETTINGS_SYSTEM             1027
+#define IDC_SETTINGS_FONT               1028
+#define IDC_SETTINGS_FACE               1029
+#define IDC_SETTINGS_SIZE               1030
+#define IDC_SETTINGS_PREVIEW            1031
+#define IDC_SETTINGS_WRAP               1032
+#define IDC_SETTINGS_TOOLBAR            1033
+#define IDC_SETTINGS_TITLE              1034
+#define IDC_SETTINGS_EDITOR             1035
+#define IDC_SETTINGS_FAMILY             1036
+#define IDC_SETTINGS_POINTS             1037
+#define IDC_SETTINGS_SAMPLE_LABEL       1038
+#define ID_NOTE_SETTINGS                32816
+
+#define IDS_MD_HEADING                  340
+#define IDS_MD_PARAGRAPH                341
+#define IDS_MD_LISTS                    342
+#define IDS_MD_BULLET                   343
+#define IDS_MD_NUMBER                   344
+#define IDS_MD_TASK                     345
+#define IDS_MD_INDENT                   346
+#define IDS_MD_OUTDENT                  347
+#define IDS_MD_BOLD                     348
+#define IDS_MD_ITALIC                   349
+#define IDS_MD_STRIKE                   350
+#define IDS_MD_TABLE                    351
+#define IDS_MD_INSERT_TABLE             352
+#define IDS_MD_ROW_ABOVE                353
+#define IDS_MD_ROW_BELOW                354
+#define IDS_MD_COLUMN_LEFT              355
+#define IDS_MD_COLUMN_RIGHT             356
+#define IDS_MD_SELECT_ROW               357
+#define IDS_MD_SELECT_TABLE             358
+#define IDS_MD_DELETE_ROW               359
+#define IDS_MD_DELETE_COLUMN            360
+#define IDS_MD_DELETE_TABLE             361
+#define IDS_MD_ALIGN_LEFT               362
+#define IDS_MD_ALIGN_CENTER             363
+#define IDS_MD_ALIGN_RIGHT              364
+#define IDS_MD_FORMAT_TABLE             365
+#define IDS_MD_DELETE                   366
+#define ID_MD_BAR                       32817
+#define ID_MD_HEADINGS                  32818
+#define ID_MD_LISTS                     32819
+#define ID_MD_TABLE                     32820
+#define ID_MD_DELETE                    32821
+#define ID_MD_INDENT                    32822
+#define ID_MD_OUTDENT                   32823
+#define ID_MD_PARAGRAPH                 32824
+#define ID_MD_H1                        32825
+#define ID_MD_H2                        32826
+#define ID_MD_H3                        32827
+#define ID_MD_H4                        32828
+#define ID_MD_H5                        32829
+#define ID_MD_H6                        32830
+#define ID_MD_BULLET                    32831
+#define ID_MD_NUMBER                    32832
+#define ID_MD_TASK                      32833
+#define ID_MD_ROW_ABOVE                 32834
+#define ID_MD_ROW_BELOW                 32835
+#define ID_MD_DELETE_ROW                32836
+#define ID_MD_COLUMN_LEFT               32837
+#define ID_MD_COLUMN_RIGHT              32838
+#define ID_MD_DELETE_COLUMN             32839
+#define ID_MD_SELECT_ROW                32840
+#define ID_MD_SELECT_TABLE              32841
+#define ID_MD_ALIGN_LEFT                32842
+#define ID_MD_ALIGN_CENTER              32843
+#define ID_MD_ALIGN_RIGHT               32844
+#define ID_MD_FORMAT_TABLE              32845
+#define ID_MD_DELETE_TABLE              32846
+#define ID_MD_GRID_FIRST                32847
+#define ID_MD_GRID_LAST                 32871
+#define IDC_FORMAT_BAR                  1050
+
 #define NAME_FONT_ARIAL                "Arial"
 #define NAME_FONT_COURIER_NEW          "Courier New"
 #define NAME_FONT_LUCIDA_CONSOLE       "Lucida Console"
@@ -196,9 +284,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        312
-#define _APS_NEXT_COMMAND_VALUE         32816
-#define _APS_NEXT_CONTROL_VALUE         1024
+#define _APS_NEXT_RESOURCE_VALUE        367
+#define _APS_NEXT_COMMAND_VALUE         32872
+#define _APS_NEXT_CONTROL_VALUE         1051
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

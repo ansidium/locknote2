@@ -49,6 +49,7 @@ typedef struct wintraits_t
 	int m_nLangId{};
 	int m_nKdfMode{};
 	int m_nThemeMode{};
+	bool m_wrap{true}, m_toolbar{true};
 	std::string m_strFontName;
 } LOCKNOTEWINTRAITS, *LPLOCKNOTEWINTRAITS;
 
@@ -146,6 +147,8 @@ namespace Utils
 				write(L"INFORMATION", L"TYPEFACE", settings->m_strFontName) &&
 				info(L"KDFMODE", settings->m_nKdfMode) &&
 				info(L"THEMEMODE", settings->m_nThemeMode) &&
+				info(L"WORDWRAP", settings->m_wrap) &&
+				info(L"FORMATBAR", settings->m_toolbar) &&
 				info(L"LANGID", settings->m_nLangId);
 		}
 		return ::EndUpdateResourceW(update, !ok) && ok;

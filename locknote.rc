@@ -59,6 +59,7 @@ BEGIN
     VK_F3,          ID_EDIT_FINDPREVIOUS,   VIRTKEY, SHIFT, NOINVERT
     "Y",            ID_NOTE_REDO,           VIRTKEY, CONTROL, NOINVERT
     "Z",            ID_NOTE_REDO,           VIRTKEY, CONTROL, SHIFT, NOINVERT
+    VK_OEM_COMMA,   ID_NOTE_SETTINGS,       VIRTKEY, CONTROL, NOINVERT
     "G",            ID_NOTE_GOTO,           VIRTKEY, CONTROL, NOINVERT
     VK_F5,          ID_NOTE_DATE,           VIRTKEY, NOINVERT
     VK_OEM_PLUS,    ID_NOTE_ZOOM_IN,        VIRTKEY, CONTROL, NOINVERT
@@ -68,6 +69,29 @@ BEGIN
     VK_SUBTRACT,    ID_NOTE_ZOOM_OUT,       VIRTKEY, CONTROL, NOINVERT
     "0",            ID_NOTE_ZOOM_RESET,     VIRTKEY, CONTROL, NOINVERT
     VK_NUMPAD0,     ID_NOTE_ZOOM_RESET,     VIRTKEY, CONTROL, NOINVERT
+END
+
+IDD_SETTINGS DIALOGEX 0, 0, 320, 300
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "", IDC_SETTINGS_TITLE, 12, 8, 296, 18, SS_NOPREFIX
+    PUSHBUTTON      "", IDC_SETTINGS_THEME, 12, 30, 296, 22, WS_GROUP
+    AUTORADIOBUTTON "", IDC_SETTINGS_LIGHT, 20, 54, 74, 16, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "", IDC_SETTINGS_DARK, 100, 54, 74, 16, NOT WS_TABSTOP
+    AUTORADIOBUTTON "", IDC_SETTINGS_SYSTEM, 180, 54, 118, 16, NOT WS_TABSTOP
+    PUSHBUTTON      "", IDC_SETTINGS_FONT, 12, 74, 296, 22, WS_GROUP
+    LTEXT           "", IDC_SETTINGS_FAMILY, 20, 98, 182, 12, SS_NOPREFIX
+    COMBOBOX        IDC_SETTINGS_FACE, 20, 112, 182, 112, CBS_DROPDOWNLIST | CBS_HASSTRINGS | CBS_OWNERDRAWFIXED | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_SETTINGS_POINTS, 210, 98, 90, 12, SS_NOPREFIX
+    COMBOBOX        IDC_SETTINGS_SIZE, 210, 112, 90, 112, CBS_DROPDOWNLIST | CBS_HASSTRINGS | CBS_OWNERDRAWFIXED | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_SETTINGS_SAMPLE_LABEL, 20, 137, 280, 12, SS_NOPREFIX
+    LTEXT           "", IDC_SETTINGS_PREVIEW, 20, 150, 280, 40, SS_CENTER | SS_CENTERIMAGE | SS_NOPREFIX
+    LTEXT           "", IDC_SETTINGS_EDITOR, 12, 198, 296, 12, SS_NOPREFIX
+    AUTOCHECKBOX    "", IDC_SETTINGS_WRAP, 12, 216, 296, 22, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX    "", IDC_SETTINGS_TOOLBAR, 12, 241, 296, 22, WS_GROUP | WS_TABSTOP
+    DEFPUSHBUTTON   "", IDOK, 152, 270, 76, 20, WS_GROUP
+    PUSHBUTTON      "", IDCANCEL, 232, 270, 76, 20
 END
 
 IDD_GOTO_LINE DIALOGEX 0, 0, 204, 90
@@ -271,7 +295,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
     IDS_ABOUT_TITLE         "Über LockNote 2"
     IDS_VISIT_WEBSITE       "Projekt auf GitHub"
 END
@@ -371,6 +395,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Vergrößern"
     IDS_NOTE_ZOOM_OUT "Verkleinern"
     IDS_NOTE_ZOOM_RESET "Standardzoom"
+    IDS_MD_HEADING "Überschrift"
+    IDS_MD_PARAGRAPH "Textkörper"
+    IDS_MD_LISTS "Listen"
+    IDS_MD_BULLET "Aufzählung"
+    IDS_MD_NUMBER "Nummerierte Liste"
+    IDS_MD_TASK "Aufgabenliste"
+    IDS_MD_INDENT "Einzug vergrößern"
+    IDS_MD_OUTDENT "Einzug verkleinern"
+    IDS_MD_BOLD "Fett"
+    IDS_MD_ITALIC "Kursiv"
+    IDS_MD_STRIKE "Durchgestrichen"
+    IDS_MD_TABLE "Tabelle"
+    IDS_MD_INSERT_TABLE "Tabelle einfügen"
+    IDS_MD_ROW_ABOVE "Zeile darüber"
+    IDS_MD_ROW_BELOW "Zeile darunter"
+    IDS_MD_COLUMN_LEFT "Spalte links"
+    IDS_MD_COLUMN_RIGHT "Spalte rechts"
+    IDS_MD_SELECT_ROW "Zeile auswählen"
+    IDS_MD_SELECT_TABLE "Tabelle auswählen"
+    IDS_MD_DELETE_ROW "Zeile löschen"
+    IDS_MD_DELETE_COLUMN "Spalte löschen"
+    IDS_MD_DELETE_TABLE "Tabelle löschen"
+    IDS_MD_ALIGN_LEFT "Linksbündig"
+    IDS_MD_ALIGN_CENTER "Zentriert"
+    IDS_MD_ALIGN_RIGHT "Rechtsbündig"
+    IDS_MD_FORMAT_TABLE "Tabelle ausrichten"
+    IDS_MD_DELETE "Löschen"
+    IDS_NOTE_SETTINGS "Einstellungen"
+    IDS_SETTINGS_TOOLBAR "Formatierungsleiste"
+    IDS_SETTINGS_EDITOR "Textbearbeitung"
+    IDS_SETTINGS_PREVIEW "Schriftvorschau"
+    IDS_SETTINGS_SAMPLE "Notiz 123"
+    IDS_SETTINGS_APPLY "Übernehmen"
+    IDS_SETTINGS_FAMILY "Schriftfamilie"
+    IDS_SETTINGS_ON "Ein"
+    IDS_SETTINGS_OFF "Aus"
     IDS_UPGRADE_MENU "Andere EXE-Notiz aktualisieren…"
     IDS_UPGRADE_TITLE "EXE-Notiz aktualisieren"
     IDS_UPGRADE_ACTION "Aktualisieren"
@@ -583,8 +643,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,3,1,0
- PRODUCTVERSION 2,3,1,0
+ FILEVERSION 2,3,2,0
+ PRODUCTVERSION 2,3,2,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -601,12 +661,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.1.0"
+            VALUE "FileVersion", "2.3.2.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.1.0"
+            VALUE "ProductVersion", "2.3.2.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -652,7 +712,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "About LockNote 2"
     IDS_VISIT_WEBSITE       "Project on GitHub"
 END
@@ -752,6 +812,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Zoom in"
     IDS_NOTE_ZOOM_OUT "Zoom out"
     IDS_NOTE_ZOOM_RESET "Reset zoom"
+    IDS_MD_HEADING "Heading"
+    IDS_MD_PARAGRAPH "Body text"
+    IDS_MD_LISTS "Lists"
+    IDS_MD_BULLET "Bulleted list"
+    IDS_MD_NUMBER "Numbered list"
+    IDS_MD_TASK "Task list"
+    IDS_MD_INDENT "Increase indent"
+    IDS_MD_OUTDENT "Decrease indent"
+    IDS_MD_BOLD "Bold"
+    IDS_MD_ITALIC "Italic"
+    IDS_MD_STRIKE "Strikethrough"
+    IDS_MD_TABLE "Table"
+    IDS_MD_INSERT_TABLE "Insert table"
+    IDS_MD_ROW_ABOVE "Insert row above"
+    IDS_MD_ROW_BELOW "Insert row below"
+    IDS_MD_COLUMN_LEFT "Insert column left"
+    IDS_MD_COLUMN_RIGHT "Insert column right"
+    IDS_MD_SELECT_ROW "Select row"
+    IDS_MD_SELECT_TABLE "Select table"
+    IDS_MD_DELETE_ROW "Delete row"
+    IDS_MD_DELETE_COLUMN "Delete column"
+    IDS_MD_DELETE_TABLE "Delete table"
+    IDS_MD_ALIGN_LEFT "Align left"
+    IDS_MD_ALIGN_CENTER "Center"
+    IDS_MD_ALIGN_RIGHT "Align right"
+    IDS_MD_FORMAT_TABLE "Format table"
+    IDS_MD_DELETE "Delete"
+    IDS_NOTE_SETTINGS "Settings"
+    IDS_SETTINGS_TOOLBAR "Formatting toolbar"
+    IDS_SETTINGS_EDITOR "Text editor"
+    IDS_SETTINGS_PREVIEW "Font preview"
+    IDS_SETTINGS_SAMPLE "Notes 123"
+    IDS_SETTINGS_APPLY "Apply"
+    IDS_SETTINGS_FAMILY "Font family"
+    IDS_SETTINGS_ON "On"
+    IDS_SETTINGS_OFF "Off"
     IDS_UPGRADE_MENU "Update another EXE note…"
     IDS_UPGRADE_TITLE "Update EXE note"
     IDS_UPGRADE_ACTION "Update"
@@ -983,7 +1079,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "À propos de LockNote 2"
     IDS_VISIT_WEBSITE       "Projet sur GitHub"
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
@@ -1083,6 +1179,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Zoom avant"
     IDS_NOTE_ZOOM_OUT "Zoom arrière"
     IDS_NOTE_ZOOM_RESET "Réinitialiser le zoom"
+    IDS_MD_HEADING "Titre"
+    IDS_MD_PARAGRAPH "Corps du texte"
+    IDS_MD_LISTS "Listes"
+    IDS_MD_BULLET "Liste à puces"
+    IDS_MD_NUMBER "Liste numérotée"
+    IDS_MD_TASK "Liste de tâches"
+    IDS_MD_INDENT "Augmenter le retrait"
+    IDS_MD_OUTDENT "Réduire le retrait"
+    IDS_MD_BOLD "Gras"
+    IDS_MD_ITALIC "Italique"
+    IDS_MD_STRIKE "Barré"
+    IDS_MD_TABLE "Tableau"
+    IDS_MD_INSERT_TABLE "Insérer un tableau"
+    IDS_MD_ROW_ABOVE "Ligne au-dessus"
+    IDS_MD_ROW_BELOW "Ligne en dessous"
+    IDS_MD_COLUMN_LEFT "Colonne à gauche"
+    IDS_MD_COLUMN_RIGHT "Colonne à droite"
+    IDS_MD_SELECT_ROW "Sélectionner la ligne"
+    IDS_MD_SELECT_TABLE "Sélectionner le tableau"
+    IDS_MD_DELETE_ROW "Supprimer la ligne"
+    IDS_MD_DELETE_COLUMN "Supprimer la colonne"
+    IDS_MD_DELETE_TABLE "Supprimer le tableau"
+    IDS_MD_ALIGN_LEFT "Aligner à gauche"
+    IDS_MD_ALIGN_CENTER "Centrer"
+    IDS_MD_ALIGN_RIGHT "Aligner à droite"
+    IDS_MD_FORMAT_TABLE "Mettre en forme le tableau"
+    IDS_MD_DELETE "Supprimer"
+    IDS_NOTE_SETTINGS "Paramètres"
+    IDS_SETTINGS_TOOLBAR "Barre de mise en forme"
+    IDS_SETTINGS_EDITOR "Éditeur de texte"
+    IDS_SETTINGS_PREVIEW "Aperçu de la police"
+    IDS_SETTINGS_SAMPLE "Texte 123"
+    IDS_SETTINGS_APPLY "Appliquer"
+    IDS_SETTINGS_FAMILY "Famille de polices"
+    IDS_SETTINGS_ON "Activé"
+    IDS_SETTINGS_OFF "Désactivé"
     IDS_UPGRADE_MENU "Mettre à jour une autre note EXE…"
     IDS_UPGRADE_TITLE "Mettre à jour la note EXE"
     IDS_UPGRADE_ACTION "Mettre à jour"
@@ -1314,7 +1446,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Over LockNote 2"
     IDS_VISIT_WEBSITE       "Project op GitHub"
 END
@@ -1414,6 +1546,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Inzoomen"
     IDS_NOTE_ZOOM_OUT "Uitzoomen"
     IDS_NOTE_ZOOM_RESET "Zoom herstellen"
+    IDS_MD_HEADING "Kop"
+    IDS_MD_PARAGRAPH "Hoofdtekst"
+    IDS_MD_LISTS "Lijsten"
+    IDS_MD_BULLET "Opsomming"
+    IDS_MD_NUMBER "Genummerde lijst"
+    IDS_MD_TASK "Takenlijst"
+    IDS_MD_INDENT "Inspringing vergroten"
+    IDS_MD_OUTDENT "Inspringing verkleinen"
+    IDS_MD_BOLD "Vet"
+    IDS_MD_ITALIC "Cursief"
+    IDS_MD_STRIKE "Doorhalen"
+    IDS_MD_TABLE "Tabel"
+    IDS_MD_INSERT_TABLE "Tabel invoegen"
+    IDS_MD_ROW_ABOVE "Rij erboven"
+    IDS_MD_ROW_BELOW "Rij eronder"
+    IDS_MD_COLUMN_LEFT "Kolom links"
+    IDS_MD_COLUMN_RIGHT "Kolom rechts"
+    IDS_MD_SELECT_ROW "Rij selecteren"
+    IDS_MD_SELECT_TABLE "Tabel selecteren"
+    IDS_MD_DELETE_ROW "Rij verwijderen"
+    IDS_MD_DELETE_COLUMN "Kolom verwijderen"
+    IDS_MD_DELETE_TABLE "Tabel verwijderen"
+    IDS_MD_ALIGN_LEFT "Links uitlijnen"
+    IDS_MD_ALIGN_CENTER "Centreren"
+    IDS_MD_ALIGN_RIGHT "Rechts uitlijnen"
+    IDS_MD_FORMAT_TABLE "Tabel opmaken"
+    IDS_MD_DELETE "Verwijderen"
+    IDS_NOTE_SETTINGS "Instellingen"
+    IDS_SETTINGS_TOOLBAR "Opmaakwerkbalk"
+    IDS_SETTINGS_EDITOR "Teksteditor"
+    IDS_SETTINGS_PREVIEW "Lettertypevoorbeeld"
+    IDS_SETTINGS_SAMPLE "Notitie 123"
+    IDS_SETTINGS_APPLY "Toepassen"
+    IDS_SETTINGS_FAMILY "Lettertypefamilie"
+    IDS_SETTINGS_ON "Aan"
+    IDS_SETTINGS_OFF "Uit"
     IDS_UPGRADE_MENU "Andere EXE-notitie bijwerken…"
     IDS_UPGRADE_TITLE "EXE-notitie bijwerken"
     IDS_UPGRADE_ACTION "Bijwerken"
@@ -1645,7 +1813,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Acerca de LockNote 2"
     IDS_VISIT_WEBSITE       "Proyecto en GitHub"
 END
@@ -1745,6 +1913,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Acercar"
     IDS_NOTE_ZOOM_OUT "Alejar"
     IDS_NOTE_ZOOM_RESET "Restablecer zoom"
+    IDS_MD_HEADING "Encabezado"
+    IDS_MD_PARAGRAPH "Texto normal"
+    IDS_MD_LISTS "Listas"
+    IDS_MD_BULLET "Lista con viñetas"
+    IDS_MD_NUMBER "Lista numerada"
+    IDS_MD_TASK "Lista de tareas"
+    IDS_MD_INDENT "Aumentar sangría"
+    IDS_MD_OUTDENT "Reducir sangría"
+    IDS_MD_BOLD "Negrita"
+    IDS_MD_ITALIC "Cursiva"
+    IDS_MD_STRIKE "Tachado"
+    IDS_MD_TABLE "Tabla"
+    IDS_MD_INSERT_TABLE "Insertar tabla"
+    IDS_MD_ROW_ABOVE "Fila encima"
+    IDS_MD_ROW_BELOW "Fila debajo"
+    IDS_MD_COLUMN_LEFT "Columna a la izquierda"
+    IDS_MD_COLUMN_RIGHT "Columna a la derecha"
+    IDS_MD_SELECT_ROW "Seleccionar fila"
+    IDS_MD_SELECT_TABLE "Seleccionar tabla"
+    IDS_MD_DELETE_ROW "Eliminar fila"
+    IDS_MD_DELETE_COLUMN "Eliminar columna"
+    IDS_MD_DELETE_TABLE "Eliminar tabla"
+    IDS_MD_ALIGN_LEFT "Alinear a la izquierda"
+    IDS_MD_ALIGN_CENTER "Centrar"
+    IDS_MD_ALIGN_RIGHT "Alinear a la derecha"
+    IDS_MD_FORMAT_TABLE "Dar formato a la tabla"
+    IDS_MD_DELETE "Eliminar"
+    IDS_NOTE_SETTINGS "Configuración"
+    IDS_SETTINGS_TOOLBAR "Barra de formato"
+    IDS_SETTINGS_EDITOR "Editor de texto"
+    IDS_SETTINGS_PREVIEW "Vista previa de la fuente"
+    IDS_SETTINGS_SAMPLE "Apunte 123"
+    IDS_SETTINGS_APPLY "Aplicar"
+    IDS_SETTINGS_FAMILY "Familia de fuentes"
+    IDS_SETTINGS_ON "Activada"
+    IDS_SETTINGS_OFF "Desactivada"
     IDS_UPGRADE_MENU "Actualizar otra nota EXE…"
     IDS_UPGRADE_TITLE "Actualizar nota EXE"
     IDS_UPGRADE_ACTION "Actualizar"
@@ -1955,8 +2159,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,1,0
-PRODUCTVERSION 2,3,1,0
+FILEVERSION 2,3,2,0
+PRODUCTVERSION 2,3,2,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -1973,12 +2177,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.1.0"
+VALUE "FileVersion", "2.3.2.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.1.0"
+VALUE "ProductVersion", "2.3.2.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2024,7 +2228,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
     IDS_VISIT_WEBSITE       "Progetto su GitHub"
 END
@@ -2124,6 +2328,42 @@ BEGIN
     IDS_NOTE_ZOOM_IN "Ingrandisci"
     IDS_NOTE_ZOOM_OUT "Riduci"
     IDS_NOTE_ZOOM_RESET "Reimposta zoom"
+    IDS_MD_HEADING "Titolo"
+    IDS_MD_PARAGRAPH "Testo normale"
+    IDS_MD_LISTS "Elenchi"
+    IDS_MD_BULLET "Elenco puntato"
+    IDS_MD_NUMBER "Elenco numerato"
+    IDS_MD_TASK "Elenco di attività"
+    IDS_MD_INDENT "Aumenta rientro"
+    IDS_MD_OUTDENT "Riduci rientro"
+    IDS_MD_BOLD "Grassetto"
+    IDS_MD_ITALIC "Corsivo"
+    IDS_MD_STRIKE "Barrato"
+    IDS_MD_TABLE "Tabella"
+    IDS_MD_INSERT_TABLE "Inserisci tabella"
+    IDS_MD_ROW_ABOVE "Riga sopra"
+    IDS_MD_ROW_BELOW "Riga sotto"
+    IDS_MD_COLUMN_LEFT "Colonna a sinistra"
+    IDS_MD_COLUMN_RIGHT "Colonna a destra"
+    IDS_MD_SELECT_ROW "Seleziona riga"
+    IDS_MD_SELECT_TABLE "Seleziona tabella"
+    IDS_MD_DELETE_ROW "Elimina riga"
+    IDS_MD_DELETE_COLUMN "Elimina colonna"
+    IDS_MD_DELETE_TABLE "Elimina tabella"
+    IDS_MD_ALIGN_LEFT "Allinea a sinistra"
+    IDS_MD_ALIGN_CENTER "Centra"
+    IDS_MD_ALIGN_RIGHT "Allinea a destra"
+    IDS_MD_FORMAT_TABLE "Formatta tabella"
+    IDS_MD_DELETE "Elimina"
+    IDS_NOTE_SETTINGS "Impostazioni"
+    IDS_SETTINGS_TOOLBAR "Barra di formattazione"
+    IDS_SETTINGS_EDITOR "Editor di testo"
+    IDS_SETTINGS_PREVIEW "Anteprima del carattere"
+    IDS_SETTINGS_SAMPLE "Nota 123"
+    IDS_SETTINGS_APPLY "Applica"
+    IDS_SETTINGS_FAMILY "Famiglia di caratteri"
+    IDS_SETTINGS_ON "Attiva"
+    IDS_SETTINGS_OFF "Disattiva"
     IDS_UPGRADE_MENU "Aggiorna un’altra nota EXE…"
     IDS_UPGRADE_TITLE "Aggiorna nota EXE"
     IDS_UPGRADE_ACTION "Aggiorna"
@@ -2334,8 +2574,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,1,0
-PRODUCTVERSION 2,3,1,0
+FILEVERSION 2,3,2,0
+PRODUCTVERSION 2,3,2,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2352,12 +2592,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.1.0"
+VALUE "FileVersion", "2.3.2.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.1.0"
+VALUE "ProductVersion", "2.3.2.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2403,7 +2643,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Acerca do LockNote 2"
 IDS_VISIT_WEBSITE       "Projeto no GitHub"
 END
@@ -2503,6 +2743,42 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_NOTE_ZOOM_IN "Ampliar"
     IDS_NOTE_ZOOM_OUT "Reduzir"
     IDS_NOTE_ZOOM_RESET "Repor zoom"
+    IDS_MD_HEADING "Título"
+    IDS_MD_PARAGRAPH "Texto normal"
+    IDS_MD_LISTS "Listas"
+    IDS_MD_BULLET "Lista com marcas"
+    IDS_MD_NUMBER "Lista numerada"
+    IDS_MD_TASK "Lista de tarefas"
+    IDS_MD_INDENT "Aumentar avanço"
+    IDS_MD_OUTDENT "Diminuir avanço"
+    IDS_MD_BOLD "Negrito"
+    IDS_MD_ITALIC "Itálico"
+    IDS_MD_STRIKE "Rasurado"
+    IDS_MD_TABLE "Tabela"
+    IDS_MD_INSERT_TABLE "Inserir tabela"
+    IDS_MD_ROW_ABOVE "Linha acima"
+    IDS_MD_ROW_BELOW "Linha abaixo"
+    IDS_MD_COLUMN_LEFT "Coluna à esquerda"
+    IDS_MD_COLUMN_RIGHT "Coluna à direita"
+    IDS_MD_SELECT_ROW "Selecionar linha"
+    IDS_MD_SELECT_TABLE "Selecionar tabela"
+    IDS_MD_DELETE_ROW "Eliminar linha"
+    IDS_MD_DELETE_COLUMN "Eliminar coluna"
+    IDS_MD_DELETE_TABLE "Eliminar tabela"
+    IDS_MD_ALIGN_LEFT "Alinhar à esquerda"
+    IDS_MD_ALIGN_CENTER "Centrar"
+    IDS_MD_ALIGN_RIGHT "Alinhar à direita"
+    IDS_MD_FORMAT_TABLE "Formatar tabela"
+    IDS_MD_DELETE "Eliminar"
+    IDS_NOTE_SETTINGS "Definições"
+    IDS_SETTINGS_TOOLBAR "Barra de formatação"
+    IDS_SETTINGS_EDITOR "Editor de texto"
+    IDS_SETTINGS_PREVIEW "Pré-visualização do tipo de letra"
+    IDS_SETTINGS_SAMPLE "Texto 123"
+    IDS_SETTINGS_APPLY "Aplicar"
+    IDS_SETTINGS_FAMILY "Família de tipos de letra"
+    IDS_SETTINGS_ON "Ativada"
+    IDS_SETTINGS_OFF "Desativada"
     IDS_UPGRADE_MENU "Atualizar outra nota EXE…"
     IDS_UPGRADE_TITLE "Atualizar nota EXE"
     IDS_UPGRADE_ACTION "Atualizar"
@@ -2713,8 +2989,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,1,0
-PRODUCTVERSION 2,3,1,0
+FILEVERSION 2,3,2,0
+PRODUCTVERSION 2,3,2,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2731,12 +3007,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.1.0"
+VALUE "FileVersion", "2.3.2.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.1.0"
+VALUE "ProductVersion", "2.3.2.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2782,7 +3058,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "O programie LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt na GitHubie"
 END
@@ -2882,6 +3158,42 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_NOTE_ZOOM_IN "Powiększ"
     IDS_NOTE_ZOOM_OUT "Pomniejsz"
     IDS_NOTE_ZOOM_RESET "Przywróć powiększenie"
+    IDS_MD_HEADING "Nagłówek"
+    IDS_MD_PARAGRAPH "Tekst podstawowy"
+    IDS_MD_LISTS "Listy"
+    IDS_MD_BULLET "Lista punktowana"
+    IDS_MD_NUMBER "Lista numerowana"
+    IDS_MD_TASK "Lista zadań"
+    IDS_MD_INDENT "Zwiększ wcięcie"
+    IDS_MD_OUTDENT "Zmniejsz wcięcie"
+    IDS_MD_BOLD "Pogrubienie"
+    IDS_MD_ITALIC "Kursywa"
+    IDS_MD_STRIKE "Przekreślenie"
+    IDS_MD_TABLE "Tabela"
+    IDS_MD_INSERT_TABLE "Wstaw tabelę"
+    IDS_MD_ROW_ABOVE "Wiersz powyżej"
+    IDS_MD_ROW_BELOW "Wiersz poniżej"
+    IDS_MD_COLUMN_LEFT "Kolumna po lewej"
+    IDS_MD_COLUMN_RIGHT "Kolumna po prawej"
+    IDS_MD_SELECT_ROW "Zaznacz wiersz"
+    IDS_MD_SELECT_TABLE "Zaznacz tabelę"
+    IDS_MD_DELETE_ROW "Usuń wiersz"
+    IDS_MD_DELETE_COLUMN "Usuń kolumnę"
+    IDS_MD_DELETE_TABLE "Usuń tabelę"
+    IDS_MD_ALIGN_LEFT "Wyrównaj do lewej"
+    IDS_MD_ALIGN_CENTER "Wyśrodkuj"
+    IDS_MD_ALIGN_RIGHT "Wyrównaj do prawej"
+    IDS_MD_FORMAT_TABLE "Formatuj tabelę"
+    IDS_MD_DELETE "Usuń"
+    IDS_NOTE_SETTINGS "Ustawienia"
+    IDS_SETTINGS_TOOLBAR "Pasek formatowania"
+    IDS_SETTINGS_EDITOR "Edytor tekstu"
+    IDS_SETTINGS_PREVIEW "Podgląd czcionki"
+    IDS_SETTINGS_SAMPLE "Notatka 123"
+    IDS_SETTINGS_APPLY "Zastosuj"
+    IDS_SETTINGS_FAMILY "Rodzina czcionek"
+    IDS_SETTINGS_ON "Wł."
+    IDS_SETTINGS_OFF "Wył."
     IDS_UPGRADE_MENU "Zaktualizuj inną notatkę EXE…"
     IDS_UPGRADE_TITLE "Aktualizacja notatki EXE"
     IDS_UPGRADE_ACTION "Zaktualizuj"
@@ -3092,8 +3404,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,1,0
-PRODUCTVERSION 2,3,1,0
+FILEVERSION 2,3,2,0
+PRODUCTVERSION 2,3,2,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
     FILEFLAGS 0x1L
@@ -3110,12 +3422,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.1.0"
+            VALUE "FileVersion", "2.3.2.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.1.0"
+            VALUE "ProductVersion", "2.3.2.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -3161,7 +3473,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Om LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt på GitHub"
 END
@@ -3261,6 +3573,42 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_NOTE_ZOOM_IN "Zooma in"
     IDS_NOTE_ZOOM_OUT "Zooma ut"
     IDS_NOTE_ZOOM_RESET "Återställ zoom"
+    IDS_MD_HEADING "Rubrik"
+    IDS_MD_PARAGRAPH "Brödtext"
+    IDS_MD_LISTS "Listor"
+    IDS_MD_BULLET "Punktlista"
+    IDS_MD_NUMBER "Numrerad lista"
+    IDS_MD_TASK "Uppgiftslista"
+    IDS_MD_INDENT "Öka indrag"
+    IDS_MD_OUTDENT "Minska indrag"
+    IDS_MD_BOLD "Fetstil"
+    IDS_MD_ITALIC "Kursiv"
+    IDS_MD_STRIKE "Genomstruken"
+    IDS_MD_TABLE "Tabell"
+    IDS_MD_INSERT_TABLE "Infoga tabell"
+    IDS_MD_ROW_ABOVE "Rad ovanför"
+    IDS_MD_ROW_BELOW "Rad nedanför"
+    IDS_MD_COLUMN_LEFT "Kolumn till vänster"
+    IDS_MD_COLUMN_RIGHT "Kolumn till höger"
+    IDS_MD_SELECT_ROW "Markera rad"
+    IDS_MD_SELECT_TABLE "Markera tabell"
+    IDS_MD_DELETE_ROW "Ta bort rad"
+    IDS_MD_DELETE_COLUMN "Ta bort kolumn"
+    IDS_MD_DELETE_TABLE "Ta bort tabell"
+    IDS_MD_ALIGN_LEFT "Vänsterjustera"
+    IDS_MD_ALIGN_CENTER "Centrera"
+    IDS_MD_ALIGN_RIGHT "Högerjustera"
+    IDS_MD_FORMAT_TABLE "Formatera tabell"
+    IDS_MD_DELETE "Ta bort"
+    IDS_NOTE_SETTINGS "Inställningar"
+    IDS_SETTINGS_TOOLBAR "Formateringsverktygsfält"
+    IDS_SETTINGS_EDITOR "Textredigerare"
+    IDS_SETTINGS_PREVIEW "Förhandsgranskning av teckensnitt"
+    IDS_SETTINGS_SAMPLE "Text 123"
+    IDS_SETTINGS_APPLY "Verkställ"
+    IDS_SETTINGS_FAMILY "Teckensnittsfamilj"
+    IDS_SETTINGS_ON "På"
+    IDS_SETTINGS_OFF "Av"
     IDS_UPGRADE_MENU "Uppdatera en annan EXE-anteckning…"
     IDS_UPGRADE_TITLE "Uppdatera EXE-anteckning"
     IDS_UPGRADE_ACTION "Uppdatera"
@@ -3471,8 +3819,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,1,0
-PRODUCTVERSION 2,3,1,0
+FILEVERSION 2,3,2,0
+PRODUCTVERSION 2,3,2,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -3489,12 +3837,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.1.0"
+VALUE "FileVersion", "2.3.2.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.1.0"
+VALUE "ProductVersion", "2.3.2.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -3540,7 +3888,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
 IDS_VISIT_WEBSITE       "Проект на GitHub"
 END
@@ -3640,6 +3988,42 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_NOTE_ZOOM_IN "Увеличить"
     IDS_NOTE_ZOOM_OUT "Уменьшить"
     IDS_NOTE_ZOOM_RESET "Сбросить масштаб"
+    IDS_MD_HEADING "Заголовок"
+    IDS_MD_PARAGRAPH "Обычный текст"
+    IDS_MD_LISTS "Списки"
+    IDS_MD_BULLET "Маркированный список"
+    IDS_MD_NUMBER "Нумерованный список"
+    IDS_MD_TASK "Список задач"
+    IDS_MD_INDENT "Увеличить отступ"
+    IDS_MD_OUTDENT "Уменьшить отступ"
+    IDS_MD_BOLD "Полужирный"
+    IDS_MD_ITALIC "Курсив"
+    IDS_MD_STRIKE "Зачёркнутый"
+    IDS_MD_TABLE "Таблица"
+    IDS_MD_INSERT_TABLE "Вставить таблицу"
+    IDS_MD_ROW_ABOVE "Вставить строку выше"
+    IDS_MD_ROW_BELOW "Вставить строку ниже"
+    IDS_MD_COLUMN_LEFT "Вставить столбец слева"
+    IDS_MD_COLUMN_RIGHT "Вставить столбец справа"
+    IDS_MD_SELECT_ROW "Выделить строку"
+    IDS_MD_SELECT_TABLE "Выделить таблицу"
+    IDS_MD_DELETE_ROW "Удалить строку"
+    IDS_MD_DELETE_COLUMN "Удалить столбец"
+    IDS_MD_DELETE_TABLE "Удалить таблицу"
+    IDS_MD_ALIGN_LEFT "По левому краю"
+    IDS_MD_ALIGN_CENTER "По центру"
+    IDS_MD_ALIGN_RIGHT "По правому краю"
+    IDS_MD_FORMAT_TABLE "Выровнять таблицу"
+    IDS_MD_DELETE "Удалить"
+    IDS_NOTE_SETTINGS "Настройки"
+    IDS_SETTINGS_TOOLBAR "Панель форматирования"
+    IDS_SETTINGS_EDITOR "Редактор текста"
+    IDS_SETTINGS_PREVIEW "Образец шрифта"
+    IDS_SETTINGS_SAMPLE "Заметка 123"
+    IDS_SETTINGS_APPLY "Применить"
+    IDS_SETTINGS_FAMILY "Гарнитура"
+    IDS_SETTINGS_ON "Вкл."
+    IDS_SETTINGS_OFF "Выкл."
     IDS_UPGRADE_MENU "Обновить другую заметку EXE…"
     IDS_UPGRADE_TITLE "Обновление заметки EXE"
     IDS_UPGRADE_ACTION "Обновить"

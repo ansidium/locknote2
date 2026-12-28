@@ -219,7 +219,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	// get font size
 	std::string fontsize;
 	Utils::LoadResource("FONTSIZE", "INFORMATION", fontsize);
-	if (Utils::TryParseInt(fontsize, parsedValue))
+	if (Utils::TryParseInt(fontsize, parsedValue) && parsedValue >= 9 && parsedValue <= 48)
 	{
 		wndMain.m_nFontSize = parsedValue;
 	}
@@ -227,6 +227,13 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	{
 		wndMain.m_nFontSize = DEFAULT_FONT_SIZE;
 	}
+
+	std::string option;
+	Utils::LoadResource("WORDWRAP", "INFORMATION", option);
+	wndMain.m_isWordWrapEnabled = option != "0";
+	option.clear();
+	Utils::LoadResource("FORMATBAR", "INFORMATION", option);
+	wndMain.m_showFormatBar = option != "0";
 
 	// get font set
 	std::string fontface;

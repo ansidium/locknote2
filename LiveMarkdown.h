@@ -4,6 +4,7 @@
 #include <richedit.h>
 #include <tom.h>
 #include "MarkdownRanges.h"
+#include "MarkdownTableView.h"
 
 namespace LockNote
 {
@@ -53,6 +54,7 @@ namespace LockNote
 		std::vector<Markdown::Range> ranges;
 		std::vector<int> lines;
 		std::vector<int> emoji;
+		MarkdownTable::View tables;
 		CHARRANGE active{ -1, -1 };
 
 		CHARRANGE activeLines(CHARRANGE selection) const
@@ -68,22 +70,31 @@ namespace LockNote
 		}
 
 	public:
+		bool hasTables() const { return !tables.empty(); }
+
+		void drawTables(HWND editor, HDC dc, COLORREF accent, COLORREF paper, COLORREF border) const
+		{
+			tables.draw(editor, dc, accent, paper, border);
+		}
+
 		// TOM ranges never move the user's selection or reverse a Shift+Arrow
 		// selection. A caret move changes just the affected punctuation.
 		void update(HWND editor, HFONT font, int points, COLORREF ink, COLORREF paper,
 			COLORREF accent, bool dark, bool reparse, bool restyle)
 		{
-			if (!editor || !font || (!reparse && ranges.empty())) return;
+			if (!editor || !font || (!reparse && ranges.empty() && tables.empty())) return;
 			if (reparse)
 			{
-				const bool wasStyled = !ranges.empty() || !emoji.empty();
+				const bool wasStyled = !ranges.empty() || !emoji.empty() || !tables.empty();
 				ranges.clear();
 				lines.clear();
 				emoji.clear();
+				tables.clear();
 				if (static_cast<size_t>(EditorLength(editor)) <= Markdown::MaxChars)
 				{
 					auto source = EditorText(editor);
 					Markdown::Parse(source, ranges);
+					tables.parse(source);
 					for (size_t i = 0; i < source.size(); ++i)
 					{
 						if (!ranges.empty() && source[i] == L'\r') lines.push_back(static_cast<int>(i + 1));
@@ -93,12 +104,13 @@ namespace LockNote
 					}
 					CryptoPP::SecureWipeBuffer(source.data(), source.size());
 				}
-				if (!restyle && !wasStyled && ranges.empty() && emoji.empty()) return;
+				if (!restyle && !wasStyled && ranges.empty() && emoji.empty() && tables.empty()) return;
 			}
 			CHARRANGE selection{};
 			::SendMessageW(editor, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&selection));
 			const auto show = activeLines(selection);
-			if (!reparse && show.cpMin == active.cpMin && show.cpMax == active.cpMax) return;
+			if (!reparse && show.cpMin == active.cpMin && show.cpMax == active.cpMax &&
+				!tables.selectionChanged(selection)) return;
 
 			CComPtr<IUnknown> object;
 			if (!::SendMessageW(editor, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&object)) || !object) return;
@@ -120,7 +132,7 @@ namespace LockNote
 				::GetObjectW(font, sizeof(face), &face);
 				CHARFORMAT2W base{};
 				base.cbSize = sizeof(base);
-				base.dwMask = CFM_FACE | CFM_SIZE | CFM_COLOR | CFM_BACKCOLOR | CFM_BOLD |
+				base.dwMask = CFM_FACE | CFM_SIZE | CFM_COLOR | CFM_BACKCOLOR | CFM_BOLD | CFM_SPACING |
 					CFM_ITALIC | CFM_UNDERLINE | CFM_STRIKEOUT | CFM_HIDDEN;
 				base.dwEffects = CFE_AUTOBACKCOLOR;
 				base.crTextColor = ink;
@@ -171,6 +183,7 @@ namespace LockNote
 					break;
 				}
 			}
+			tables.style(span, points, ink, paper, accent, selection, reparse);
 			if (reparse && !emoji.empty())
 			{
 				CComBSTR face(L"Segoe UI Emoji");
