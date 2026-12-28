@@ -4,6 +4,10 @@ VisualStudioVersion = 17.14.36414.22 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "LockNote2", "locknote.vcxproj", "{2B0F0501-E457-4E76-A121-E27A60B9CA15}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "LockNote.Core", "src\LockNote.Core\LockNote.Core.vcxproj", "{744301E0-2845-417E-B45A-B28EAEE5AF49}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "LockNote.Tests", "tests\LockNote.Tests.vcxproj", "{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
@@ -20,6 +24,22 @@ Global
 		{2B0F0501-E457-4E76-A121-E27A60B9CA15}.Release|Win32.Build.0 = Release|Win32
 		{2B0F0501-E457-4E76-A121-E27A60B9CA15}.Release|x64.ActiveCfg = Release|x64
 		{2B0F0501-E457-4E76-A121-E27A60B9CA15}.Release|x64.Build.0 = Release|x64
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Debug|Win32.ActiveCfg = Debug|Win32
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Debug|Win32.Build.0 = Debug|Win32
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Debug|x64.ActiveCfg = Debug|x64
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Debug|x64.Build.0 = Debug|x64
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Release|Win32.ActiveCfg = Release|Win32
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Release|Win32.Build.0 = Release|Win32
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Release|x64.ActiveCfg = Release|x64
+		{744301E0-2845-417E-B45A-B28EAEE5AF49}.Release|x64.Build.0 = Release|x64
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Debug|Win32.ActiveCfg = Debug|Win32
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Debug|Win32.Build.0 = Debug|Win32
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Debug|x64.ActiveCfg = Debug|x64
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Debug|x64.Build.0 = Debug|x64
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Release|Win32.ActiveCfg = Release|Win32
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Release|Win32.Build.0 = Release|Win32
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Release|x64.ActiveCfg = Release|x64
+		{A1BAE51D-A40C-40F7-BF54-0D81830A24E8}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

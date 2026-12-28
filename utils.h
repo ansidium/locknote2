@@ -18,6 +18,7 @@
 #pragma once
 
 #include "utf8unicode.h"
+#include "src/LockNote.Core/LockNoteCore.h"
 
 #include <algorithm>
 #include <array>
@@ -35,16 +36,18 @@
 #include "cryptopp/misc.h"
 
 std::string GetPasswordDlg(HWND hWnd = nullptr);
+std::string GetPasswordDlg(HWND hWnd, bool useDarkTheme);
 std::string GetNewPasswordDlg(HWND hWnd = nullptr);
+std::string GetNewPasswordDlg(HWND hWnd, bool useDarkTheme);
 
 typedef struct wintraits_t
 {
-	int m_nWindowSizeX;
-	int m_nWindowSizeY;
-	int m_nFontSize;
-	int m_nLangId;
-	int m_nKdfMode;
-	int m_nThemeMode;
+	int m_nWindowSizeX{};
+	int m_nWindowSizeY{};
+	int m_nFontSize{};
+	int m_nLangId{};
+	int m_nKdfMode{};
+	int m_nThemeMode{};
 	std::string m_strFontName;
 } LOCKNOTEWINTRAITS, *LPLOCKNOTEWINTRAITS;
 
@@ -58,6 +61,7 @@ namespace Utils
 	}
 
 	inline std::wstring WSTR(UINT nResourceID);
+	inline bool DecryptString(const std::string& strEncryptedData, const std::string& strPassword, std::string& strText);
 
 	inline std::string STR(UINT nResourceID)
 	{
@@ -66,13 +70,9 @@ namespace Utils
 
 	inline std::wstring WSTR(UINT nResourceID)
 	{
-		std::array<wchar_t, 16384> buffer{};
-		const int loaded = ::LoadStringW(GetModuleHandle(), nResourceID, buffer.data(), static_cast<int>(buffer.size()));
-		if (loaded <= 0)
-		{
-			return std::wstring{};
-		}
-		return std::wstring(buffer.data(), static_cast<size_t>(loaded));
+		const wchar_t* resource = nullptr;
+		const int length = ::LoadStringW(GetModuleHandle(), nResourceID, reinterpret_cast<LPWSTR>(&resource), 0);
+		return length > 0 ? std::wstring(resource, static_cast<size_t>(length)) : std::wstring{};
 	}
 
 	inline int MessageBox(HWND hWnd, const std::wstring& text, UINT uType)
@@ -138,53 +138,33 @@ namespace Utils
 				lhs.size());
 		}
 
-	inline bool UpdateResource(
-		const std::string& strExePath,
-		const std::string& strResourceName,
-		const std::string& strResourceSection,
-		const std::vector<unsigned char>& arrayBuffer)
+	inline bool WriteNoteResources(const std::wstring& path, const std::string& payload, const LOCKNOTEWINTRAITS* settings)
 	{
-		if (arrayBuffer.size() > static_cast<size_t>((std::numeric_limits<DWORD>::max)()))
+		HANDLE update = ::BeginUpdateResourceW(path.c_str(), FALSE);
+		if (!update)
 		{
 			return false;
 		}
-
-		const std::wstring exePath = utf8_to_wstring(strExePath);
-		const std::wstring resourceName = utf8_to_wstring(strResourceName);
-		const std::wstring resourceSection = utf8_to_wstring(strResourceSection);
-		if (exePath.empty() || resourceName.empty() || resourceSection.empty())
+		const auto write = [update](LPCWSTR type, LPCWSTR name, const std::string& value)
 		{
-			return false;
-		}
+			return value.size() < MAXDWORD && ::UpdateResourceW(update, type, name,
+				MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL), const_cast<char*>(value.c_str()),
+				static_cast<DWORD>(value.size() + 1));
+		};
 
-		bool bResult = false;
-		HANDLE hFile = ::BeginUpdateResourceW(exePath.c_str(), FALSE);
-		if (hFile)
+		bool ok = write(L"PAYLOAD", L"CONTENT", payload);
+		if (ok && settings)
 		{
-			void* resourceData = arrayBuffer.empty() ? nullptr : const_cast<unsigned char*>(arrayBuffer.data());
-			bResult = ::UpdateResourceW(
-				hFile,
-				resourceSection.c_str(),
-				resourceName.c_str(),
-				MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL),
-				resourceData,
-				static_cast<DWORD>(arrayBuffer.size())) ? true : false;
-
-			if (!::EndUpdateResourceW(hFile, bResult ? FALSE : TRUE))
-			{
-				bResult = false;
-			}
+			const auto info = [&write](LPCWSTR name, int value) { return write(L"INFORMATION", name, std::to_string(value)); };
+			ok = info(L"SIZEX", settings->m_nWindowSizeX) &&
+				info(L"SIZEY", settings->m_nWindowSizeY) &&
+				info(L"FONTSIZE", settings->m_nFontSize) &&
+				write(L"INFORMATION", L"TYPEFACE", settings->m_strFontName) &&
+				info(L"KDFMODE", settings->m_nKdfMode) &&
+				info(L"THEMEMODE", settings->m_nThemeMode) &&
+				info(L"LANGID", settings->m_nLangId);
 		}
-		return bResult;
-	}
-
-	inline bool UpdateResource(const std::string& strExePath, const std::string& strResourceName, const std::string& strResourceSection, const std::string& strText)
-	{
-		std::vector<unsigned char> arrayBuffer;
-		size_t dwSize = (strText.size() + 1) * sizeof(char);
-		arrayBuffer.resize(dwSize);
-		std::memcpy(arrayBuffer.data(), strText.c_str(), dwSize);
-		return UpdateResource(strExePath, strResourceName, strResourceSection, arrayBuffer);
+		return ::EndUpdateResourceW(update, !ok) && ok;
 	}
 
 	inline bool LoadResource(const std::string& strResourceName, const std::string& strResourceSection, std::vector<unsigned char>& arrayBuffer, HMODULE hModule = GetModuleHandle())
@@ -228,96 +208,11 @@ namespace Utils
 		return bResult;
 	}
 
-	inline bool EncryptString(
-		const std::string& strText,
-		const std::string& strPassword,
-		std::string& strEncryptedData,
-		const AESLayer::KdfMode kdfMode = AESLayer::KdfMode::Scrypt)
-	{
-		AutoSeededRandomPool rng;
-		AESLayer aes;
-		std::vector<byte> cipher(aes.MaxCiphertextLen(static_cast<unsigned int>(strText.length())), 0);
-		AESLayer::EncryptionOptions options;
-		options.m_kdfMode = kdfMode;
-		const unsigned int cipherLen = aes.Encrypt(rng, strPassword, cipher.data(), strText, options);
-
-		strEncryptedData.clear();
-		HexEncoder hex(new StringSink(strEncryptedData));
-		hex.Put(cipher.data(), cipherLen);
-		hex.MessageEnd();
-		return true;
-	}
-
-	inline bool DecryptString(const std::string& strEncryptedData, const std::string& strPassword, std::string& strText)
-	{
-		strText.clear();
-		if ((strEncryptedData.size() % 2) != 0)
-		{
-			return false;
-		}
-
-		try
-		{
-			AESLayer aes;
-			const size_t cipherTextLength = strEncryptedData.size() / 2;
-			std::vector<byte> cipher(cipherTextLength, 0);
-
-			HexDecoder hex(new ArraySink(cipher.data(), cipher.size()));
-			hex.Put(reinterpret_cast<const byte*>(strEncryptedData.data()), strEncryptedData.size());
-			hex.MessageEnd();
-
-			ConstByteArrayParameter cbar(static_cast<const byte*>(cipher.data()), cipherTextLength);
-			std::vector<byte> plainText(cipherTextLength, 0);
-			const DecodingResult result = aes.Decrypt(strPassword, plainText.data(), cbar);
-			if (!result.isValidCoding)
-			{
-				return false;
-			}
-
-			strText.assign(reinterpret_cast<const char*>(plainText.data()), result.messageLength);
-			SecureWipeBuffer(plainText.data(), plainText.size());
-			return true;
-		}
-		catch (const Exception&)
-		{
-			return false;
-		}
-	}
-
-	inline bool WriteWinTraitsResources(const std::string& path, const LOCKNOTEWINTRAITS& wintraits)
-	{
-		bool result = true;
-		result &= UpdateResource(path, "SIZEX", "INFORMATION", std::to_string(wintraits.m_nWindowSizeX));
-		result &= UpdateResource(path, "SIZEY", "INFORMATION", std::to_string(wintraits.m_nWindowSizeY));
-		result &= UpdateResource(path, "FONTSIZE", "INFORMATION", std::to_string(wintraits.m_nFontSize));
-		result &= UpdateResource(path, "TYPEFACE", "INFORMATION", wintraits.m_strFontName);
-		result &= UpdateResource(path, "KDFMODE", "INFORMATION", std::to_string(wintraits.m_nKdfMode));
-		result &= UpdateResource(path, "THEMEMODE", "INFORMATION", std::to_string(wintraits.m_nThemeMode));
-		if (wintraits.m_nLangId != 0)
-		{
-			result &= UpdateResource(path, "LANGID", "INFORMATION", std::to_string(wintraits.m_nLangId));
-		}
-		return result;
-	}
-
-	inline bool LoadTextFromFile(const std::string& path, std::string& text, std::string& password)
+	inline bool ReadWholeFile(const std::wstring& path, std::string& text)
 	{
 		text.clear();
-		password.clear();
-
-		if (!HasExtension(path, ".txt"))
-		{
-			return false;
-		}
-
-		const std::wstring widePath = utf8_to_wstring(path);
-		if (widePath.empty())
-		{
-			return false;
-		}
-
 		FILE* f = nullptr;
-		const errno_t err = _wfopen_s(&f, widePath.c_str(), L"rb");
+		const errno_t err = _wfopen_s(&f, path.c_str(), L"rb");
 		if (err != 0 || f == nullptr)
 		{
 			return false;
@@ -330,18 +225,17 @@ namespace Utils
 		}
 
 		const __int64 fileSize = _ftelli64(f);
-		if (fileSize < 0 || fileSize > static_cast<__int64>((std::numeric_limits<size_t>::max)()) || _fseeki64(f, 0, SEEK_SET) != 0)
+		if (fileSize < 0 || fileSize > static_cast<__int64>(LockNote::Core::CryptoService::MaxSupportedPlaintextBytes()) || _fseeki64(f, 0, SEEK_SET) != 0)
 		{
 			fclose(f);
 			return false;
 		}
 
-		const size_t fileSizeAsSizeT = static_cast<size_t>(fileSize);
-		text.resize(fileSizeAsSizeT, '\0');
+		text.resize(static_cast<size_t>(fileSize), '\0');
 		if (fileSize > 0)
 		{
-			const size_t readCount = fread(text.data(), sizeof(char), fileSizeAsSizeT, f);
-			if (readCount != fileSizeAsSizeT)
+			const size_t readCount = fread(text.data(), sizeof(char), text.size(), f);
+			if (readCount != text.size())
 			{
 				fclose(f);
 				return false;
@@ -352,9 +246,226 @@ namespace Utils
 		return true;
 	}
 
-	inline bool SaveTextToFile(const std::string& path, const std::string& text, std::string& password, HWND hWnd = 0, LPLOCKNOTEWINTRAITS wintraits = nullptr)
+	inline bool WriteWholeFileWithFlush(const std::wstring& path, const std::string& text)
 	{
-		if (HasExtension(path, ".txt"))
+		HANDLE hFile = ::CreateFileW(
+			path.c_str(),
+			GENERIC_WRITE,
+			0,
+			nullptr,
+			CREATE_ALWAYS,
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
+			nullptr);
+		if (hFile == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+
+		bool result = true;
+		size_t remaining = text.size();
+		const char* cursor = text.data();
+		while (remaining > 0)
+		{
+			const DWORD chunk = static_cast<DWORD>((std::min)(remaining, static_cast<size_t>((std::numeric_limits<DWORD>::max)())));
+			DWORD written = 0;
+			if (!::WriteFile(hFile, cursor, chunk, &written, nullptr) || written != chunk)
+			{
+				result = false;
+				break;
+			}
+			cursor += written;
+			remaining -= written;
+		}
+		if (result && !::FlushFileBuffers(hFile))
+		{
+			result = false;
+		}
+		if (!::CloseHandle(hFile))
+		{
+			result = false;
+		}
+		return result;
+	}
+
+	inline bool GetFullPathAndDirectory(const std::wstring& targetPath, std::wstring& targetFullPath, std::wstring& targetDirectory)
+	{
+		std::array<wchar_t, MAX_PATH> targetFullPathBuffer{};
+		const DWORD targetFullPathLength = ::GetFullPathNameW(
+			targetPath.c_str(),
+			static_cast<DWORD>(targetFullPathBuffer.size()),
+			targetFullPathBuffer.data(),
+			nullptr);
+		if (targetFullPathLength == 0 || targetFullPathLength >= targetFullPathBuffer.size())
+		{
+			return false;
+		}
+
+		targetFullPath = targetFullPathBuffer.data();
+		targetDirectory = targetFullPath;
+		const size_t slashPos = targetDirectory.find_last_of(L"\\/");
+		if (slashPos == std::wstring::npos)
+		{
+			return false;
+		}
+		targetDirectory.resize(slashPos + 1);
+		return true;
+	}
+
+	inline bool CreateTempSiblingPath(const std::wstring& targetDirectory, std::wstring& tempPath)
+	{
+		std::array<wchar_t, MAX_PATH> tempTargetPath{};
+		if (::GetTempFileNameW(targetDirectory.c_str(), L"LNT", 0, tempTargetPath.data()) == 0)
+		{
+			return false;
+		}
+		tempPath = tempTargetPath.data();
+		return true;
+	}
+
+	inline bool ReplaceFileWithTemp(const std::wstring& tempPath, const std::wstring& targetFullPath)
+	{
+		return ::MoveFileExW(
+			tempPath.c_str(),
+			targetFullPath.c_str(),
+			MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? true : false;
+	}
+
+	inline bool VerifyExecutablePayloadRoundtrip(const std::wstring& tempPath, const std::string& expectedEncryptedData, const std::string& password, const std::string& expectedText)
+	{
+		HMODULE hTempModule = ::LoadLibraryExW(tempPath.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+		if (hTempModule == nullptr)
+		{
+			return false;
+		}
+
+		std::string actualEncryptedData;
+		const bool loaded = LoadResource("CONTENT", "PAYLOAD", actualEncryptedData, hTempModule);
+		::FreeLibrary(hTempModule);
+		if (!loaded || actualEncryptedData != expectedEncryptedData)
+		{
+			return false;
+		}
+
+		if (expectedEncryptedData.empty())
+		{
+			return expectedText.empty();
+		}
+
+		std::string decryptedText;
+		const bool matches = DecryptString(actualEncryptedData, password, decryptedText) && decryptedText == expectedText;
+		SecureWipeBuffer(decryptedText.data(), decryptedText.size());
+		return matches;
+	}
+
+	inline bool DecryptString(const std::string& encrypted, const std::string& password, std::string& text)
+	{
+		auto result = LockNote::Core::CryptoService::DecryptFromHex(encrypted, password);
+		text = std::move(result.value);
+		return result.succeeded;
+	}
+
+	struct FileVersion
+	{
+		DWORD volume, indexHigh, indexLow, sizeHigh, sizeLow, timeHigh, timeLow;
+		bool operator==(const FileVersion&) const = default;
+	};
+
+	inline std::optional<FileVersion> ReadFileVersion(const std::wstring& path)
+	{
+		const HANDLE file = ::CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+			OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return std::nullopt;
+		}
+		BY_HANDLE_FILE_INFORMATION info{};
+		const BOOL ok = ::GetFileInformationByHandle(file, &info);
+		::CloseHandle(file);
+		if (!ok || (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)))
+		{
+			return std::nullopt;
+		}
+		return FileVersion{ info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow,
+			info.nFileSizeHigh, info.nFileSizeLow, info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime };
+	}
+
+	// The first successful save retires the image Windows still maps for
+	// this process. Keep a handle to that exact file, never a path for deletion.
+	inline ATL::CHandle retiredImage;
+
+	// Publish only the verified sibling of the current document. Existing image
+	// mappings stay valid. Unsupported filesystems leave the editor open for Save a Copy.
+	inline bool ReplaceRunningDocument(const std::wstring& tempPath, const std::wstring& target,
+		const std::optional<FileVersion>& expected)
+	{
+		if (!expected || ReadFileVersion(target) != expected ||
+			(::GetFileAttributesW(target.c_str()) & FILE_ATTRIBUTE_READONLY))
+		{
+			return false;
+		}
+
+		const HANDLE file = ::CreateFileW(tempPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+		const bool flushed = ::FlushFileBuffers(file) != FALSE;
+		::CloseHandle(file);
+		if (!flushed)
+		{
+			return false;
+		}
+		if (retiredImage.m_h != nullptr)
+		{
+			// Later saves replace a regular file, not a mapped executable.
+			return ::ReplaceFileW(target.c_str(), tempPath.c_str(), nullptr, 0, nullptr, nullptr) != FALSE;
+		}
+
+		std::wstring backup;
+		if (!CreateTempSiblingPath(target.substr(0, target.find_last_of(L"\\/") + 1), backup))
+		{
+			return false;
+		}
+		if (!::ReplaceFileW(target.c_str(), tempPath.c_str(), backup.c_str(), 0, nullptr, nullptr))
+		{
+			// ReplaceFile can move the original before encountering an error.
+			// Restore it without ever overwriting an intervening file.
+			if (ReadFileVersion(backup) == expected)
+			{
+				::MoveFileExW(backup.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH);
+			}
+			else if (const auto version = ReadFileVersion(backup); version && !version->sizeHigh && !version->sizeLow)
+			{
+				::DeleteFileW(backup.c_str());
+			}
+			return false;
+		}
+		HANDLE previous = ::CreateFileW(backup.c_str(), DELETE | FILE_READ_ATTRIBUTES,
+			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+		if (previous != INVALID_HANDLE_VALUE)
+		{
+			retiredImage.Attach(previous);
+			if (ReadFileVersion(backup) != expected)
+			{
+				retiredImage.Close();
+			}
+		}
+		return true;
+	}
+
+	inline bool LoadTextFromFile(const std::string& path, std::string& text, std::string& password)
+	{
+		password.clear();
+		return HasExtension(path, ".txt") && ReadWholeFile(utf8_to_wstring(path), text) &&
+			wstring_to_utf8(utf8_to_wstring(text)) == text;
+	}
+
+	inline bool SaveTextToFile(const std::string& path, const std::string& text, std::string& password, HWND hWnd = 0, LPLOCKNOTEWINTRAITS wintraits = nullptr,
+		bool useDarkTheme = false, std::optional<FileVersion>* runningVersion = nullptr, bool allowOverwrite = false)
+	{
+		if (!runningVersion && HasExtension(path, ".txt"))
 		{
 			const std::wstring widePath = utf8_to_wstring(path);
 			if (widePath.empty())
@@ -362,40 +473,61 @@ namespace Utils
 				return false;
 			}
 
-			FILE* f = nullptr;
-			const errno_t err = _wfopen_s(&f, widePath.c_str(), L"wb");
-			if (err != 0 || f == nullptr)
+			std::wstring targetFullPath;
+			std::wstring targetDirectory;
+			if (!GetFullPathAndDirectory(widePath, targetFullPath, targetDirectory))
 			{
 				return false;
 			}
 
-			const size_t written = fwrite(text.data(), sizeof(char), text.size(), f);
-			fclose(f);
-			return written == text.size();
+			std::wstring tempPath;
+			if (!CreateTempSiblingPath(targetDirectory, tempPath))
+			{
+				return false;
+			}
+
+			std::string verifyText;
+			const bool saved =
+				WriteWholeFileWithFlush(tempPath, text) &&
+				ReadWholeFile(tempPath, verifyText) &&
+				verifyText == text &&
+				ReplaceFileWithTemp(tempPath, targetFullPath);
+			if (!saved)
+			{
+				::DeleteFileW(tempPath.c_str());
+				return false;
+			}
+			return true;
 		}
 
-		if (password.empty())
+		if (!runningVersion && !HasExtension(path, ".exe"))
 		{
-			password = GetNewPasswordDlg();
-			if (password.empty())
-			{
-				return false;
-			}
+			return false;
 		}
 
-		std::string data = "";
+		std::string data;
 		if (!text.empty())
 		{
-			AESLayer::KdfMode kdfMode = AESLayer::KdfMode::Scrypt;
-			if (wintraits != nullptr)
+			if (password.empty())
 			{
-				kdfMode = ParseKdfModeValue(wintraits->m_nKdfMode);
+				password = GetNewPasswordDlg(hWnd, useDarkTheme);
+				if (password.empty())
+				{
+					return false;
+				}
 			}
-			Utils::EncryptString(text, password, data, kdfMode);
+			const auto mode = wintraits ? LockNote::Core::ParseKdfModeValue(wintraits->m_nKdfMode)
+				: LockNote::Core::KdfMode::Scrypt;
+			auto encrypted = LockNote::Core::CryptoService::EncryptToHex(text, password, mode);
+			if (!encrypted.succeeded)
+			{
+				return false;
+			}
+			data = std::move(encrypted.value);
 		}
-		else
+		else if (Utils::MessageBox(hWnd, WSTR(IDS_TEXT_IS_ENCRYPTED), MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
 		{
-			Utils::MessageBox(hWnd, WSTR(IDS_TEXT_IS_ENCRYPTED), MB_OK | MB_ICONINFORMATION);
+			return false;
 		}
 
 		std::array<wchar_t, MAX_PATH> modulePath{};
@@ -406,19 +538,53 @@ namespace Utils
 		}
 
 		const std::wstring targetPath = utf8_to_wstring(path);
-		if (targetPath.empty() || !::CopyFileW(modulePath.data(), targetPath.c_str(), FALSE))
+		if (targetPath.empty())
 		{
 			return false;
 		}
 
-		bool bResult = Utils::UpdateResource(path, "CONTENT", "PAYLOAD", data);
-
-		if (wintraits)
+		std::wstring targetFullPath;
+		std::wstring targetDirectory;
+		if (!GetFullPathAndDirectory(targetPath, targetFullPath, targetDirectory))
 		{
-			bResult &= WriteWinTraitsResources(path, *wintraits);
+			return false;
 		}
 
-		return bResult;
+		if (runningVersion && (_wcsicmp(targetFullPath.c_str(), modulePath.data()) != 0 ||
+			!*runningVersion || ReadFileVersion(targetFullPath) != *runningVersion))
+		{
+			return false;
+		}
+
+		std::wstring tempTargetPath;
+		if (!CreateTempSiblingPath(targetDirectory, tempTargetPath))
+		{
+			return false;
+		}
+
+		if (!::CopyFileW(modulePath.data(), tempTargetPath.c_str(), FALSE))
+		{
+			::DeleteFileW(tempTargetPath.c_str());
+			return false;
+		}
+
+		const bool verified = WriteNoteResources(tempTargetPath, data, wintraits) &&
+			VerifyExecutablePayloadRoundtrip(tempTargetPath, data, password, text);
+		const bool saved = verified && (runningVersion
+			? ReplaceRunningDocument(tempTargetPath, targetFullPath, *runningVersion)
+			: allowOverwrite ? ReplaceFileWithTemp(tempTargetPath, targetFullPath)
+			                 : ::MoveFileExW(tempTargetPath.c_str(), targetFullPath.c_str(), MOVEFILE_WRITE_THROUGH) != FALSE);
+		if (!saved)
+		{
+			::DeleteFileW(tempTargetPath.c_str());
+			return false;
+		}
+		if (runningVersion)
+		{
+			*runningVersion = ReadFileVersion(targetFullPath);
+		}
+
+		return true;
 	}
 }
 

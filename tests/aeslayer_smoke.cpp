@@ -73,7 +73,7 @@ namespace
 	}
 }
 
-int main()
+int RunAesTests()
 {
 	const std::string password = "correct horse battery staple";
 

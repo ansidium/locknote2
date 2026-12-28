@@ -22,7 +22,7 @@ class CLockNoteView : public CWindowImpl<CLockNoteView, CEdit>
 public:
 	DECLARE_WND_SUPERCLASS(NULL, CEdit::GetWndClassName())
 
-	BOOL PreTranslateMessage(MSG* pMsg)
+	BOOL PreTranslateMessage(MSG*)
 	{
 		return FALSE;
 	}

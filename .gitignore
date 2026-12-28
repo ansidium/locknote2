@@ -36,3 +36,10 @@ vcpkg-manifest-install.log
 
 # Local visual QA artifacts
 artifacts/
+
+# Local encrypted notes and generated smoke test executables
+*.ln2
+/tests/*_smoke.exe
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

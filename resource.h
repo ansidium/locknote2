@@ -21,8 +21,6 @@
 #define IDS_FIND_NOT_FOUND              150
 #define IDS_STATUSBAR_STATS				151
 #define IDD_PASSWORD                    201
-#define IDB_BITMAP1                     202
-#define IDB_INFO                        202
 #define IDS_COPYRIGHT                   204
 #define IDS_ABOUT_TITLE                 205
 #define IDS_MENU_FILE					206
@@ -30,12 +28,6 @@
 #define IDS_MENUITEM_SAVEAS				208
 #define IDS_MENUITEM_QUIT				209
 #define IDS_MENU_EDIT					210
-#define IDB_INFO96                      211
-#define IDB_INFO120                     212
-#define IDB_INFO144                     213
-#define IDB_INFO168                     214
-#define IDB_INFO192                     215
-#define IDB_INFO216                     216
 #define IDS_MENUITEM_UNDO				217
 #define IDS_MENUITEM_CUT				218
 #define IDS_MENUITEM_COPY				219
@@ -56,6 +48,45 @@
 #define IDS_CANCEL						234
 #define IDS_VISIT_WEBSITE				235
 #define IDS_MENU_LANGUAGE				236
+#define IDS_MENUITEM_FINDPREVIOUS        237
+#define IDS_MENUITEM_REPLACE_PANEL       238
+#define IDS_MENU_THEME                   239
+#define IDS_THEME_SYSTEM                 240
+#define IDS_THEME_LIGHT                  241
+#define IDS_THEME_DARK                   242
+#define IDS_MENU_ENCRYPTION              243
+#define IDS_ENCRYPTION_MODERN            244
+#define IDS_ENCRYPTION_COMPATIBILITY     245
+#define IDS_FIND_MATCH_CASE              246
+#define IDS_FIND_WRAP                    247
+#define IDS_FIND_REPLACE                 248
+#define IDS_FIND_REPLACE_ALL             249
+#define IDS_FIND_CUE                     250
+#define IDS_REPLACE_CUE                  251
+#define IDS_FIND_TOGGLE_REPLACE_TOOLTIP  252
+#define IDS_FIND_NEXT_TOOLTIP            253
+#define IDS_FIND_PREVIOUS_TOOLTIP        254
+#define IDS_FIND_OPTIONS_TOOLTIP         255
+#define IDS_FIND_CLOSE_TOOLTIP           256
+#define IDS_FIND_INPUT_TOOLTIP           257
+#define IDS_REPLACE_INPUT_TOOLTIP        258
+#define IDD_COMMAND_PALETTE              259
+#define IDS_PASSWORD_SHOW                260
+#define IDS_PASSWORD_CAPS_LOCK           261
+#define IDS_PASSWORD_READY               262
+#define IDS_COMMAND_PALETTE_TITLE        263
+#define IDS_COMMAND_PALETTE_CUE          264
+#define IDS_COMMAND_PALETTE_NO_RESULTS   265
+#define IDS_FIND_STATUS_NO_MATCHES       266
+#define IDS_FIND_STATUS_COUNT            267
+#define IDS_OPEN_DOCUMENT               268
+#define IDS_SAVE_DOCUMENT               269
+#define IDS_SAVE_FAILED                 270
+#define IDS_OPEN_FAILED                 271
+#define IDS_DOCUMENT_CHANGED            272
+#define IDS_EXPORT_PLAINTEXT            273
+#define IDS_PASSWORD_HIDE                274
+#define IDS_ABOUT_FORK                   275
 #define IDC_PASSWORD2                   1000
 #define IDC_PASSWORD1                   1002
 #define IDC_INFOTEXT                    1003
@@ -63,6 +94,14 @@
 #define IDC_STATIC_PASSWORD2            1005
 #define IDC_VISIT_WEBSITE               1006
 #define IDC_COPYRIGHT                   1007
+#define IDC_PASSWORD_SHOW               1008
+#define IDC_PASSWORD_STATUS             1009
+#define IDC_PASSWORD_CAPS               1010
+#define IDC_COMMAND_PALETTE_SEARCH      1011
+#define IDC_COMMAND_PALETTE_LIST        1012
+#define IDC_COMMAND_PALETTE_STATUS      1013
+#define IDC_FIND_PANEL_STATUS           1014
+#define IDC_PASSWORD_SHOW2              1015
 #define ID_FONT_ARIAL                   32586
 #define ID_FONT_COURIER_NEW             32587
 #define ID_FONT_LUCIDA_CONSOLE          32588
@@ -71,9 +110,6 @@
 #define ID_FONT_CONSOLAS                32591
 #define ID_FONT_CASCADIA_CODE           32592
 #define ID_CHANGE_LANGUAGE	            32593
-#ifndef ID_FILE_SAVE
-#define ID_FILE_SAVE                    57603
-#endif
 #define ID_EDIT_SELECTALL               32772
 #define ID_FILE_CHANGEPASSWORD          32775
 #define ID_Menu                         32778
@@ -99,6 +135,9 @@
 #define ID_THEME_SYSTEM                 32798
 #define ID_THEME_LIGHT                  32799
 #define ID_THEME_DARK                   32800
+#define ID_EDIT_FINDPREVIOUS            32801
+#define ID_EDIT_REPLACE_PANEL           32802
+#define ID_VIEW_COMMAND_PALETTE         32803
 
 #define NAME_FONT_ARIAL                "Arial"
 #define NAME_FONT_COURIER_NEW          "Courier New"
@@ -112,9 +151,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        237
-#define _APS_NEXT_COMMAND_VALUE         32801
-#define _APS_NEXT_CONTROL_VALUE         1008
+#define _APS_NEXT_RESOURCE_VALUE        276
+#define _APS_NEXT_COMMAND_VALUE         32804
+#define _APS_NEXT_CONTROL_VALUE         1016
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

@@ -20,10 +20,10 @@
 #include <atlframe.h>
 #include <atlctrls.h>
 #include <atldlgs.h>
-
-#include <process.h>
 #include <algorithm>
 #include <array>
+#include <string>
+#include <vector>
 
 #include <atlfile.h>
 
@@ -34,139 +34,70 @@
 #include "PasswordDlg.h"
 #include "MainFrm.h"
 
-#include "aeslayer.cpp" // prevents having to include precompiled header in aeslayer.cpp
-
 CAppModule _Module;
 
 namespace
 {
-	constexpr int kFileRetryCount = 300;
-	constexpr DWORD kFileRetrySleepMs = 100;
-
-	bool RetryCopyFile(const TCHAR* source, const TCHAR* target)
+	// Windows keeps the original image mapped until the editor exits. Only
+	// two handles cross this boundary. No filenames or note data are accepted.
+	int FinishSave()
 	{
-		for (int attempt = 0; attempt < kFileRetryCount; ++attempt)
+		auto parseHandle = [](const wchar_t* value)
 		{
-			if (::CopyFile(source, target, FALSE))
-			{
-				return true;
-			}
-
-			const DWORD lastError = ::GetLastError();
-			if (lastError != ERROR_SHARING_VIOLATION && lastError != ERROR_ACCESS_DENIED)
-			{
-				return false;
-			}
-			::Sleep(kFileRetrySleepMs);
+			return reinterpret_cast<HANDLE>(static_cast<uintptr_t>(wcstoull(value, nullptr, 10)));
+		};
+		const HANDLE editor = parseHandle(__wargv[2]);
+		const HANDLE previous = parseHandle(__wargv[3]);
+		DWORD flags{};
+		if (!::GetHandleInformation(editor, &flags) || !(flags & HANDLE_FLAG_INHERIT) ||
+			!::GetHandleInformation(previous, &flags) || !(flags & HANDLE_FLAG_INHERIT) ||
+			::GetFileType(previous) != FILE_TYPE_DISK || !::GetProcessId(editor) ||
+			::WaitForSingleObject(editor, 15000) != WAIT_OBJECT_0)
+		{
+			return 1;
 		}
-		return false;
+		FILE_DISPOSITION_INFO disposition{ TRUE };
+		return ::SetFileInformationByHandle(previous, FileDispositionInfo, &disposition, sizeof(disposition)) ? 0 : 1;
 	}
 
-	bool RetryDeleteFile(const TCHAR* target)
+	void ReleasePreviousImage(const CMainFrame& frame)
 	{
-		for (int attempt = 0; attempt < kFileRetryCount; ++attempt)
+		if (!Utils::retiredImage.m_h || !frame.m_moduleVersion ||
+			Utils::ReadFileVersion(frame.m_modulePath) != frame.m_moduleVersion)
 		{
-			if (!::PathFileExists(target))
+			return;
+		}
+		ATL::CHandle editor(::OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, TRUE, ::GetCurrentProcessId()));
+		if (!editor.m_h || !::SetHandleInformation(Utils::retiredImage, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+		{
+			return;
+		}
+		HANDLE handles[]{ editor, Utils::retiredImage };
+		SIZE_T bytes = 0;
+		::InitializeProcThreadAttributeList(nullptr, 1, 0, &bytes);
+		std::vector<unsigned char> storage(bytes);
+		STARTUPINFOEXW startup{};
+		startup.StartupInfo.cb = sizeof(startup);
+		startup.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+		if (!startup.lpAttributeList || !::InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &bytes))
+		{
+			return;
+		}
+		if (::UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+			handles, sizeof(handles), nullptr, nullptr))
+		{
+			std::wstring command = L"\"" + frame.m_modulePath + L"\" --finish-save " +
+				std::to_wstring(reinterpret_cast<uintptr_t>(handles[0])) + L" " +
+				std::to_wstring(reinterpret_cast<uintptr_t>(handles[1]));
+			PROCESS_INFORMATION process{};
+			if (::CreateProcessW(frame.m_modulePath.c_str(), command.data(), nullptr, nullptr, TRUE,
+				EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &process))
 			{
-				return true;
+				::CloseHandle(process.hThread);
+				::CloseHandle(process.hProcess);
 			}
-			if (::DeleteFile(target))
-			{
-				return true;
-			}
-
-			const DWORD lastError = ::GetLastError();
-			if (lastError != ERROR_SHARING_VIOLATION && lastError != ERROR_ACCESS_DENIED)
-			{
-				return false;
-			}
-			::Sleep(kFileRetrySleepMs);
 		}
-		return !::PathFileExists(target);
-	}
-
-	bool StageWritebackFromMainFrame(const CMainFrame& wndMain, std::string password)
-	{
-		std::string encryptedData;
-		if (!wndMain.m_text.empty())
-		{
-			Utils::EncryptString(
-				wndMain.m_text,
-				password,
-				encryptedData,
-				Utils::ParseKdfModeValue(wndMain.GetKdfMode()));
-		}
-		else
-		{
-			Utils::MessageBox(nullptr, WSTR(IDS_TEXT_IS_ENCRYPTED), MB_OK | MB_ICONINFORMATION);
-		}
-
-		std::array<wchar_t, MAX_PATH> modulePath{};
-		std::array<wchar_t, MAX_PATH> tempPath{};
-		std::array<wchar_t, MAX_PATH> fileName{};
-
-		const DWORD modulePathLength = ::GetModuleFileNameW(Utils::GetModuleHandle(), modulePath.data(), static_cast<DWORD>(modulePath.size()));
-		if (modulePathLength == 0 || modulePathLength >= modulePath.size())
-		{
-			return false;
-		}
-
-		const DWORD tempPathLength = ::GetTempPathW(static_cast<DWORD>(tempPath.size()), tempPath.data());
-		if (tempPathLength == 0 || tempPathLength >= tempPath.size())
-		{
-			return false;
-		}
-
-		if (::GetTempFileNameW(tempPath.data(), L"STG", 0, fileName.data()) == 0)
-		{
-			return false;
-		}
-
-		if (!::CopyFileW(modulePath.data(), fileName.data(), FALSE))
-		{
-			::DeleteFileW(fileName.data());
-			return false;
-		}
-
-		const std::string fileNameUtf8 = wstring_to_utf8(fileName.data());
-		if (fileNameUtf8.empty())
-		{
-			::DeleteFileW(fileName.data());
-			return false;
-		}
-
-		bool writeResult = Utils::UpdateResource(fileNameUtf8, "CONTENT", "PAYLOAD", encryptedData);
-
-		LOCKNOTEWINTRAITS traits{};
-		traits.m_nWindowSizeX = wndMain.m_nWindowSizeX;
-		traits.m_nWindowSizeY = wndMain.m_nWindowSizeY;
-		traits.m_nFontSize = wndMain.m_nFontSize;
-		traits.m_nLangId = wndMain.GetLanguage();
-		traits.m_nKdfMode = wndMain.GetKdfMode();
-		traits.m_nThemeMode = wndMain.GetThemeMode();
-		traits.m_strFontName = wndMain.m_strFontName;
-		writeResult &= Utils::WriteWinTraitsResources(fileNameUtf8, traits);
-
-		if (!writeResult)
-		{
-			::DeleteFileW(fileName.data());
-			return false;
-		}
-
-		const intptr_t spawnResult = _tspawnl(
-			_P_NOWAIT,
-			fileName.data(),
-			fileName.data(),
-			_T("-writeback"),
-			modulePath.data(),
-			nullptr);
-		if (spawnResult == -1)
-		{
-			::DeleteFileW(fileName.data());
-			return false;
-		}
-
-		return true;
+		::DeleteProcThreadAttributeList(startup.lpAttributeList);
 	}
 }
 
@@ -182,42 +113,17 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	CMessageLoop theLoop;
 	_Module.AddMessageLoop(&theLoop);
 
-	if (__argc == 3)
+	std::wstring documentPath;
+	if (__argc == 2 && LockNote::Core::FileDocumentService::HasModernDocumentExtension(__wargv[1]))
 	{
-#ifdef _UNICODE
-		TCHAR* lpszCommand = __wargv[1];
-		TCHAR* lpszPath = __wargv[2];
-#else
-		char* lpszCommand = __argv[1];
-		char* lpszPath = __argv[2];
-#endif
-		if (!_tcscmp(lpszCommand, _T("-writeback")))
+		std::wstring directory;
+		if (!Utils::GetFullPathAndDirectory(__wargv[1], documentPath, directory))
 		{
-			if (!RetryCopyFile(szModulePath, lpszPath))
-			{
-				return -1;
-			}
-
-			const intptr_t spawnResult = _tspawnl(_P_NOWAIT, lpszPath, lpszPath, _T("-erase"), szModulePath, nullptr);
-			if (spawnResult == -1)
-			{
-				return -1;
-			}
-
-			return 0;
-		}
-		else if (!_tcscmp(lpszCommand, _T("-erase")))
-		{
-			if (!RetryDeleteFile(lpszPath))
-			{
-				return -1;
-			}
-
-			return 0;
+			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			return -1;
 		}
 	}
-
-	if (__argc > 1)
+	else if (__argc > 1)
 	{
 		int nResult = Utils::MessageBox(NULL, WSTR(IDS_ASK_CONVERT_FILES), MB_YESNO | MB_ICONQUESTION);
 		if (nResult == IDYES)
@@ -265,7 +171,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		return 0;
 	}
 
-	std::string szFileMappingName = wstring_to_utf8(szModulePath);
+	std::string szFileMappingName = wstring_to_utf8(documentPath.empty() ? std::wstring(szModulePath) : documentPath);
 	std::replace_if(
 		szFileMappingName.begin(),
 		szFileMappingName.end(),
@@ -277,7 +183,11 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 
 	CAtlFileMapping<HWND> fmSingleInstanceHWND;
 	BOOL bAlreadyExisted = FALSE;
-	fmSingleInstanceHWND.MapSharedMem(sizeof(HWND), utf8_to_wstring(szFileMappingName).c_str(), &bAlreadyExisted);
+	if (FAILED(fmSingleInstanceHWND.MapSharedMem(sizeof(HWND), utf8_to_wstring(szFileMappingName).c_str(), &bAlreadyExisted)))
+	{
+		Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+		return -1;
+	}
 	if (bAlreadyExisted)
 	{
 		HWND hWndMain = *fmSingleInstanceHWND;
@@ -288,8 +198,32 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	std::string text;
 	std::string data;
 	std::string password;
-	Utils::LoadResource("CONTENT", "PAYLOAD", data);
-	if (!data.empty())
+	CMainFrame wndMain;
+	wndMain.m_documentPath = documentPath;
+	if (!documentPath.empty())
+	{
+		auto source = LockNote::Core::FileDocumentService::ReadAllText(documentPath);
+		if (!source.succeeded)
+		{
+			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			return -1;
+		}
+		password = GetPasswordDlg();
+		if (password.empty())
+		{
+			return -1;
+		}
+		auto opened = LockNote::Core::ModernDocumentService::DecryptDocument(source.documentText, password);
+		if (!opened.succeeded || wstring_to_utf8(utf8_to_wstring(opened.plaintext)) != opened.plaintext)
+		{
+			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			return -1;
+		}
+		wndMain.m_documentSnapshot = std::move(source.documentText);
+		wndMain.SetKdfMode(static_cast<int>(opened.kdfMode));
+		text = std::move(opened.plaintext);
+	}
+	else if (Utils::LoadResource("CONTENT", "PAYLOAD", data) && !data.empty())
 	{
 		password = GetPasswordDlg();
 		if (password.empty())
@@ -300,17 +234,13 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		{
 			MessageBox(NULL, WSTR(IDS_INVALID_PASSWORD), MB_OK | MB_ICONERROR);
 			return -1;
-		}		
-	}
-	else
-	{
-		text = STR(IDS_WELCOME);
+		}
 	}
 
-	CMainFrame wndMain;
-
-	wndMain.m_password = password;
-	wndMain.m_text = text;
+	wndMain.m_password = std::move(password);
+	wndMain.m_text = std::move(text);
+	wndMain.m_modulePath = szModulePath;
+	wndMain.m_moduleVersion = Utils::ReadFileVersion(szModulePath);
 
 	// get window sizes from resource
 	std::string strSizeX;
@@ -364,15 +294,11 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		wndMain.SetLanguage(0);
 	}
 
-	std::string kdfMode;
-	Utils::LoadResource("KDFMODE", "INFORMATION", kdfMode);
-	if (Utils::TryParseInt(kdfMode, parsedValue))
+	if (documentPath.empty())
 	{
-		wndMain.SetKdfMode(parsedValue);
-	}
-	else
-	{
-		wndMain.SetKdfMode(static_cast<int>(AESLayer::KdfMode::Scrypt));
+		std::string kdfMode;
+		Utils::LoadResource("KDFMODE", "INFORMATION", kdfMode);
+		wndMain.SetKdfMode(Utils::TryParseInt(kdfMode, parsedValue) ? parsedValue : static_cast<int>(AESLayer::KdfMode::Scrypt));
 	}
 
 	std::string themeMode;
@@ -405,34 +331,29 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	int nRet = theLoop.Run();
 
 	_Module.RemoveMessageLoop();
-
-	if (((wndMain.m_text != text) || (wndMain.m_password != password) || wndMain.m_bTraitsChanged) && (wndMain.m_password.size()))
-	{
-		password = wndMain.m_password;
-		if (!StageWritebackFromMainFrame(wndMain, password))
-		{
-			Utils::MessageBox(nullptr, L"Saving changes failed.", MB_OK | MB_ICONERROR);
-		}
-	}
+	ReleasePreviousImage(wndMain);
 
 	return nRet;
 }
 
-int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lpstrCmdLine, int nCmdShow)
+int WINAPI _tWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPTSTR lpstrCmdLine, _In_ int nCmdShow)
 {
-	HRESULT hRes = ::CoInitialize(NULL);
-// If you are running on NT 4.0 or higher you can use the following call instead to 
-// make the EXE free threaded. This means that calls come in on a random RPC thread.
-//	HRESULT hRes = ::CoInitializeEx(NULL, COINIT_MULTITHREADED);
-	ATLASSERT(SUCCEEDED(hRes));
-
-	// this resolves ATL window thunking problem when Microsoft Layer for Unicode (MSLU) is used
-	::DefWindowProc(NULL, 0, 0, 0L);
-
+	if (__argc == 4 && wcscmp(__wargv[1], L"--finish-save") == 0)
+	{
+		return FinishSave();
+	}
+	const HRESULT initialized = ::CoInitialize(nullptr);
+	if (FAILED(initialized))
+	{
+		return 1;
+	}
 	AtlInitCommonControls(ICC_BAR_CLASSES);	// add flags to support other controls
 
-	hRes = _Module.Init(NULL, hInstance);
-	ATLASSERT(SUCCEEDED(hRes));
+	if (FAILED(_Module.Init(nullptr, hInstance)))
+	{
+		::CoUninitialize();
+		return 1;
+	}
 
 	int nRet = Run(lpstrCmdLine, nCmdShow);
 

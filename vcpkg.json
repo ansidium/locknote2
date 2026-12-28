@@ -1,16 +1,16 @@
 {
   "name": "locknote2",
-  "version-string": "2.1.1",
+  "version-string": "2.2.0",
   "dependencies": [
     {
       "name": "wtl",
-      "version>=": "10.0.10320#4"
+      "version>=": "10.0.10320#5"
     },
     {
       "name": "cryptopp",
-      "version>=": "8.9.0"
+      "version>=": "2026-03-02"
     }
   ],
-  "builtin-baseline": "dd3097e305afa53f7b4312371f62058d2e665320",
-  "$comment": "Baseline corresponds to vcpkg 2025.07.25"
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
+  "$comment": "Baseline corresponds to vcpkg 2026.10.16"
 }

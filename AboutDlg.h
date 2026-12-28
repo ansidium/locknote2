@@ -17,130 +17,126 @@
 
 #pragma once
 
-#include <string>
-
+#include <shellapi.h>
 #include "utils.h"
+#include "DialogStyle.h"
 
 class CAboutDlg : public CDialogImpl<CAboutDlg>
 {
 public:
 	enum { IDD = IDD_ABOUTBOX };
 
+	void SetUseDarkTheme(bool dark) { m_dark = dark; }
+
 	BEGIN_MSG_MAP(CAboutDlg)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
-		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnCtrlColor)
-		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnCtrlColor)
+		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
+		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColor)
+		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnColor)
+		MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
+		COMMAND_ID_HANDLER(IDC_VISIT_WEBSITE, OnVisitWebsite)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCloseCmd)
 	END_MSG_MAP()
 
-// Handler prototypes (uncomment arguments if needed):
-//	LRESULT MessageHandler(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
-//	LRESULT CommandHandler(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
-//	LRESULT NotifyHandler(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/)
+private:
+	DialogStyle m_style;
+	bool m_dark{};
+	CWindow m_title, m_fork, m_icon;
 
-	LRESULT OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+	LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	{
+		SetWindowTextW(WSTR(IDS_ABOUT_TITLE).c_str());
+		const auto copyright = WSTR(IDS_COPYRIGHT);
+		const auto split = copyright.find(L"\r\n");
+		const auto title = copyright.substr(0, split);
+		SetDlgItemText(IDC_COPYRIGHT, split == std::wstring::npos ? copyright.c_str() : copyright.c_str() + split + 2);
+		GetDlgItem(IDC_COPYRIGHT).ModifyStyleEx(WS_EX_CLIENTEDGE, 0, SWP_FRAMECHANGED);
+		GetDlgItem(IDC_COPYRIGHT).ModifyStyle(WS_BORDER, WS_TABSTOP, SWP_FRAMECHANGED);
+		SetDlgItemText(IDC_VISIT_WEBSITE, WSTR(IDS_VISIT_WEBSITE).c_str());
+		DialogStyle::PrepareButton(GetDlgItem(IDC_VISIT_WEBSITE));
+		DialogStyle::PrepareButton(GetDlgItem(IDOK));
+
+		const auto label = [this](LPCWSTR text, DWORD style) {
+			return ::CreateWindowExW(0, L"Static", text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0,
+				m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
+		};
+		m_icon = label(nullptr, SS_ICON | SS_CENTERIMAGE);
+		m_title = label(title.c_str(), SS_LEFT | SS_NOPREFIX);
+		m_fork = label(WSTR(IDS_ABOUT_FORK).c_str(), SS_LEFT | SS_NOPREFIX);
+		m_style.Initialize(*this, m_dark);
+		Layout();
 		CenterWindow(GetParent());
-		SetDlgItemText(IDC_COPYRIGHT, WSTR(IDS_COPYRIGHT).c_str());
-
-		unsigned int width = 600;
-		unsigned int height = 400;
-		CClientDC dc(*this);
-		auto dpi = GetDeviceCaps(dc, LOGPIXELSY);
-		auto width_adjusted = MulDiv(width, dpi, 96);
-		auto height_adjusted = MulDiv(height, dpi, 96);
-		auto padding_top_adjusted = MulDiv(20, dpi, 96);
-		auto padding_left_adjusted = MulDiv(30, dpi, 96);
-		auto image_padding_bottom_adjusted = MulDiv(70, dpi, 96);
-
-		RECT rc, rc_window, rc_image{ 0 };
-		GetClientRect(&rc);
-		GetWindowRect(&rc_window);
-
-		/*std::stringstream ss;
-		ss << "rc.left: " << rc.left << ", rc.right: " << rc.right << ", rc.top: " << rc.top << ", rc.bottom: " << rc.bottom;
-		MessageBox(utf8_to_wstring(ss.str()).c_str(), L"Sizes", MB_OK);*/
-
-		// get image size for current dpi
-		unsigned int rcwidth = rc.right - rc.left;
-		int id_bitmap = IDB_INFO96;
-		if (rcwidth < 600)
-		{
-			id_bitmap = IDB_INFO96;
-			width = 450;
-			height = 300;
-		}
-		else if (rcwidth < 700)
-		{
-			id_bitmap = IDB_INFO120;
-			width = 563;
-			height = 375;
-		}
-		else if (rcwidth < 800)
-		{
-			id_bitmap = IDB_INFO144;
-			width = 675;
-			height = 450;
-		}
-		else if (rcwidth < 900)
-		{
-			id_bitmap = IDB_INFO168;
-			width = 788;
-			height = 525;
-		}
-		else if (rcwidth < 1100)
-		{
-			id_bitmap = IDB_INFO192;
-			width = 900;
-			height = 600;
-		}
-		else
-		{
-			id_bitmap = IDB_INFO144;
-			width = 1013;
-			height = 675;
-		}
-
-		// set image placing for this dpi
-		rc_image.left = (width <= rcwidth ? rcwidth - width : 0) / 2;
-		rc_image.top = padding_top_adjusted;
-		rc_image.right = rc_image.left + width;
-		rc_image.bottom = rc_image.top + height;
-		auto image = GetDlgItem(IDC_STATIC);
-		image.MoveWindow(&rc_image, 1);
-
-		// set copyright text placing for this dpi
-		RECT rc_copyright = rc;
-		rc_copyright.left = padding_left_adjusted;
-		rc_copyright.right = rc.right - padding_left_adjusted;
-		rc_copyright.top = rc.top + padding_top_adjusted + width / 3 * 2 + padding_left_adjusted;
-		rc_copyright.bottom = rc.bottom - rc.top - image_padding_bottom_adjusted;
-		auto copyright = GetDlgItem(IDC_COPYRIGHT);
-		copyright.MoveWindow(&rc_copyright, 1);
-
-		HBITMAP bmp;
-		bmp = (HBITMAP)LoadImage(GetModuleHandle(NULL), MAKEINTRESOURCE(id_bitmap), IMAGE_BITMAP, 0, 0, LR_DEFAULTCOLOR);
-		if (bmp == NULL)
-		{
-			MessageBox(L"Error", L"ERROR", MB_OK);
-			return TRUE;
-		}
-		SendDlgItemMessage(IDC_STATIC, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)bmp);
-		GetDlgItem(IDC_VISIT_WEBSITE).ShowWindow(SW_HIDE);
-
-		// set utf-8 to unicode converted window title
-		SetWindowText(WSTR(IDS_ABOUT_TITLE).c_str());
-
 		return TRUE;
 	}
 
-	LRESULT OnCtrlColor(UINT n, WPARAM wParam, LPARAM lParam, BOOL& b)
+	void Layout(const RECT* suggested = nullptr)
 	{
-		// set background mode and text color
-		SetBkMode((HDC)wParam, TRANSPARENT); // transparent background
+		const auto px = [this](int value) { return m_style.Px(value); };
+		const int width = px(484), margin = px(24), content = width - 2 * margin;
+		const int iconSize = px(42), headingX = margin + iconSize + px(14);
+		const int headingWidth = width - margin - headingX;
+		const int subtitleHeight = DialogStyle::TextHeight(*this, m_style.body, WSTR(IDS_ABOUT_FORK), headingWidth);
+		m_title.SetFont(m_style.heading, FALSE);
+		const auto icon = ::LoadImageW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDR_MAINFRAME),
+			IMAGE_ICON, iconSize, iconSize, LR_SHARED);
+		m_icon.SendMessage(STM_SETICON, reinterpret_cast<WPARAM>(icon));
+		DialogStyle::Place(m_icon, margin, margin, iconSize, iconSize);
+		DialogStyle::Place(m_title, headingX, margin, headingWidth, px(26));
+		DialogStyle::Place(m_fork, headingX, margin + px(26), headingWidth, subtitleHeight);
+		int y = margin + (std::max)(iconSize, px(26) + subtitleHeight) + px(20);
+		DialogStyle::Place(GetDlgItem(IDC_COPYRIGHT), margin, y, content, px(178));
+		y += px(178) + px(20);
+		DialogStyle::Place(GetDlgItem(IDC_VISIT_WEBSITE), margin, y, content - px(136), px(36));
+		DialogStyle::Place(GetDlgItem(IDOK), width - margin - px(124), y, px(124), px(36));
+		DialogStyle::Resize(*this, width, y + px(36) + margin, suggested);
+	}
 
-		return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
+	LRESULT OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
+	{
+		m_style.SetDpi(*this, HIWORD(wParam));
+		Layout(reinterpret_cast<const RECT*>(lParam));
+		Invalidate();
+		return TRUE;
+	}
+
+	LRESULT OnColor(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
+	{
+		if (message == WM_CTLCOLORSTATIC)
+		{
+			const auto dc = reinterpret_cast<HDC>(wParam);
+			::SetTextColor(dc, reinterpret_cast<HWND>(lParam) == m_fork ? m_style.muted : m_style.foreground);
+			::SetBkColor(dc, m_style.surface);
+		}
+		return reinterpret_cast<LRESULT>(m_style.background.m_hBrush);
+	}
+
+	LRESULT OnDrawItem(UINT, WPARAM, LPARAM lParam, BOOL& handled)
+	{
+		const auto& item = *reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
+		if (item.CtlType != ODT_BUTTON)
+		{
+			handled = FALSE;
+			return 0;
+		}
+		m_style.DrawButton(item);
+		return TRUE;
+	}
+
+	LRESULT OnVisitWebsite(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	{
+		const HINSTANCE result = ::ShellExecuteW(
+			*this,
+			L"open",
+			L"https://www.steganos.com/en/products/steganos-locknote-2",
+			nullptr,
+			nullptr,
+			SW_SHOWNORMAL);
+		if (reinterpret_cast<INT_PTR>(result) <= 32)
+		{
+			Utils::MessageBox(*this, L"Unable to open the LockNote website.", MB_OK | MB_ICONERROR);
+		}
+		return 0;
 	}
 
 	LRESULT OnCloseCmd(WORD /*wNotifyCode*/, WORD wID, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
