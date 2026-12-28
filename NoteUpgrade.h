@@ -134,11 +134,21 @@ namespace LockNote::Upgrade
 		const std::optional<Utils::FileVersion>& expected, DWORD access = GENERIC_READ)
 	{
 		if (!expected) return false;
-		const HANDLE h = ::CreateFileW(path.c_str(), access, access == GENERIC_READ ? FILE_SHARE_READ : 0,
-			nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-		if (h == INVALID_HANDLE_VALUE) return false;
-		file.Attach(h);
-		return Utils::ReadHandleVersion(file, true) == expected;
+		// A short-lived reader can prevent exclusive access to a closed note.
+		// Retry only the open on the upgrade worker, never the replacement.
+		for (DWORD delay : { 0u, 20u, 40u, 80u, 160u })
+		{
+			if (delay) ::Sleep(delay);
+			const HANDLE h = ::CreateFileW(path.c_str(), access, access == GENERIC_READ ? FILE_SHARE_READ : 0,
+				nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+			if (h != INVALID_HANDLE_VALUE)
+			{
+				file.Attach(h);
+				return Utils::ReadHandleVersion(file, true) == expected;
+			}
+			if (::GetLastError() != ERROR_SHARING_VIOLATION) break;
+		}
+		return false;
 	}
 
 	inline bool Rename(HANDLE file, const std::wstring& path)
@@ -245,11 +255,11 @@ namespace LockNote::Upgrade
 		const auto backup = target + L".bak";
 		ATL::CHandle candidate;
 		constexpr DWORD exclusive = GENERIC_READ | GENERIC_WRITE | DELETE;
-		if (!OpenChecked(candidate, stage.path, stage.version, exclusive | WRITE_DAC) ||
-			!CopyPermissions(original, candidate) || !::FlushFileBuffers(candidate))
-			return Result::Failed;
+		if (!OpenChecked(candidate, stage.path, stage.version, exclusive | WRITE_DAC)) return Result::Failed;
 		original.Close();
 		if (!OpenChecked(original, target, expected, exclusive)) return Result::Busy;
+		// Read permissions from the revalidated handle after any wait for readers.
+		if (!CopyPermissions(original, candidate) || !::FlushFileBuffers(candidate)) return Result::Failed;
 		if (const auto conflict = CheckNeighbors(target); conflict != Result::Success) return conflict;
 
 		// Do not allocate between renames. A crash in this interval leaves the original at .exe.bak.

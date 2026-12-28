@@ -2,7 +2,7 @@
 
 **One encrypted note, one Windows EXE.** Open the file with your password and edit Markdown offline. The editor travels with the note.
 
-[Release 2.3.2](https://github.com/ansidium/locknote2/releases/tag/v2.3.2) · [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.3.2/LockNote-2.3.2-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.3.2/LockNote-2.3.2-x86.zip) · [SHA256SUMS.txt](https://github.com/ansidium/locknote2/releases/download/v2.3.2/SHA256SUMS.txt) · [Русский](README.ru.md)
+[Release 2.3.3](https://github.com/ansidium/locknote2/releases/tag/v2.3.3) · [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.3.3/LockNote-2.3.3-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.3.3/LockNote-2.3.3-x86.zip) · [SHA256SUMS.txt](https://github.com/ansidium/locknote2/releases/download/v2.3.3/SHA256SUMS.txt) · [Русский](README.ru.md)
 
 **Never extract the new EXE over an existing note.** [How to update an EXE note](#update-an-exe-note)
 
@@ -19,8 +19,8 @@
 
 ## Update an EXE note
 
-1. Save and close your note from version 2.2.0, 2.3.0 or 2.3.1 of this fork. Back it up in a separate folder.
-2. Run the blank `LockNote2.exe` from version 2.3.2. Before typing anything, choose **File → Update another EXE note…**.
+1. Save and close your note from version 2.2.0, 2.3.0, 2.3.1 or 2.3.2 of this fork. Back it up in a separate folder.
+2. Run the blank `LockNote2.exe` from version 2.3.3. Before typing anything, choose **File → Update another EXE note…**.
 3. Select the old EXE and enter its password. To keep the original beside the updated note, select **Keep a backup (.bak)**. Click **Update**.
 4. Reopen the note under its original name with the same password and check the text.
 
@@ -30,7 +30,7 @@ LockNote stops the update if it finds `Trip.exe.bak` or `Trip.exe.recovery.ln2`.
 
 **If replacement fails**, keep both files. If `Trip.exe` is missing, copy `Trip.exe.bak` to an unused name such as `Trip-original.exe`. Only run copies you trust.
 
-**Manual transfer.** In the old version, save a `.ln2` copy with **Ctrl+Shift+S**. Open it in 2.3.2 with **Ctrl+O** and press **Ctrl+Shift+S** again to save an `.exe` copy under a new name.
+**Manual transfer.** In the old version, save a `.ln2` copy with **Ctrl+Shift+S**. Open it in 2.3.3 with **Ctrl+O** and press **Ctrl+Shift+S** again to save an `.exe` copy under a new name.
 
 ## Editing
 
@@ -39,7 +39,7 @@ Markdown appears as you type. Move the caret to a line or select text to see its
 Choose a heading, list or table on the formatting bar. Right-click a selection for quick edits, or right-click inside a table to change rows, columns and alignment.
 
 - **Lists.** Enter continues a list. Press Enter on an empty item to finish. Tab indents a list item and Shift+Tab moves it back.
-- **Tables.** Pick the size on the grid. Tab and Shift+Tab move between cells. Tab in the last cell adds a row. The saved text stays in Markdown. If a row wraps, widen the window to see the grid.
+- **Tables.** Pick the size on the grid. Tab and Shift+Tab move between cells. Tab in the last cell adds a row. Long rows keep their borders as you resize the window or zoom. Turn off word wrap to scroll horizontally. The saved text stays in Markdown.
 
 | Action | Shortcut |
 | --- | --- |
@@ -84,7 +84,7 @@ This independent fork of [Steganos LockNote](https://github.com/steganos-oss/loc
 On Windows 10 or 11, install Git, PowerShell 7 and Visual Studio 2022 or newer with **Desktop development with C++**, the x86/x64 MSVC tools, ATL, Windows SDK and vcpkg.
 
 ```powershell
-git clone --branch v2.3.2 --depth 1 https://github.com/ansidium/locknote2.git
+git clone --branch v2.3.3 --depth 1 https://github.com/ansidium/locknote2.git
 cd locknote2
 pwsh -NoProfile -File ./scripts/windows-qa.ps1 -SkipCodeAnalysis -SkipSmoke -SkipCppcheck
 ```

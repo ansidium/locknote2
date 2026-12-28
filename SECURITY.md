@@ -12,7 +12,7 @@ An EXE is a program. Only run copies you trust. A valid password cannot establis
 
 ## Updating an EXE note
 
-Use a blank copy of 2.3.2 from a trusted source. [Update another EXE note](README.md#update-an-exe-note) reads the old EXE as data without running it. The editor checks the password and copies the original encrypted text into the new EXE. The version check only identifies compatible files.
+Use a blank copy of 2.3.3 from a trusted source. [Update another EXE note](README.md#update-an-exe-note) reads the old EXE as data without running it. The editor checks the password and copies the original encrypted text into the new EXE. The version check only identifies compatible files.
 
 An open note, an existing `.exe.bak` or a pending recovery draft blocks the update. A wrong password stops the update before replacement. The original moves to `.exe.bak` before the new file takes its place. If that second rename fails, LockNote tries to restore the original name. By default, it deletes the backup only after checking the new version and encrypted text. **Keep a backup (.bak)** retains the old EXE and its password.
 

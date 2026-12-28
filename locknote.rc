@@ -295,7 +295,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
     IDS_ABOUT_TITLE         "Über LockNote 2"
     IDS_VISIT_WEBSITE       "Projekt auf GitHub"
 END
@@ -643,8 +643,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,3,2,0
- PRODUCTVERSION 2,3,2,0
+ FILEVERSION 2,3,3,0
+ PRODUCTVERSION 2,3,3,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -661,12 +661,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.2.0"
+            VALUE "FileVersion", "2.3.3.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.2.0"
+            VALUE "ProductVersion", "2.3.3.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -712,7 +712,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "About LockNote 2"
     IDS_VISIT_WEBSITE       "Project on GitHub"
 END
@@ -1079,7 +1079,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "À propos de LockNote 2"
     IDS_VISIT_WEBSITE       "Projet sur GitHub"
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
@@ -1446,7 +1446,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Over LockNote 2"
     IDS_VISIT_WEBSITE       "Project op GitHub"
 END
@@ -1813,7 +1813,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Acerca de LockNote 2"
     IDS_VISIT_WEBSITE       "Proyecto en GitHub"
 END
@@ -2159,8 +2159,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,2,0
-PRODUCTVERSION 2,3,2,0
+FILEVERSION 2,3,3,0
+PRODUCTVERSION 2,3,3,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2177,12 +2177,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.2.0"
+VALUE "FileVersion", "2.3.3.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.2.0"
+VALUE "ProductVersion", "2.3.3.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2228,7 +2228,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
     IDS_VISIT_WEBSITE       "Progetto su GitHub"
 END
@@ -2574,8 +2574,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,2,0
-PRODUCTVERSION 2,3,2,0
+FILEVERSION 2,3,3,0
+PRODUCTVERSION 2,3,3,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2592,12 +2592,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.2.0"
+VALUE "FileVersion", "2.3.3.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.2.0"
+VALUE "ProductVersion", "2.3.3.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2643,7 +2643,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Acerca do LockNote 2"
 IDS_VISIT_WEBSITE       "Projeto no GitHub"
 END
@@ -2989,8 +2989,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,2,0
-PRODUCTVERSION 2,3,2,0
+FILEVERSION 2,3,3,0
+PRODUCTVERSION 2,3,3,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -3007,12 +3007,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.2.0"
+VALUE "FileVersion", "2.3.3.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.2.0"
+VALUE "ProductVersion", "2.3.3.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -3058,7 +3058,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "O programie LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt na GitHubie"
 END
@@ -3404,8 +3404,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,2,0
-PRODUCTVERSION 2,3,2,0
+FILEVERSION 2,3,3,0
+PRODUCTVERSION 2,3,3,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
     FILEFLAGS 0x1L
@@ -3422,12 +3422,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.2.0"
+            VALUE "FileVersion", "2.3.3.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.2.0"
+            VALUE "ProductVersion", "2.3.3.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -3473,7 +3473,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Om LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt på GitHub"
 END
@@ -3819,8 +3819,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,2,0
-PRODUCTVERSION 2,3,2,0
+FILEVERSION 2,3,3,0
+PRODUCTVERSION 2,3,3,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -3837,12 +3837,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.2.0"
+VALUE "FileVersion", "2.3.3.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.2.0"
+VALUE "ProductVersion", "2.3.3.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -3888,7 +3888,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.2 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.3 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
 IDS_VISIT_WEBSITE       "Проект на GitHub"
 END

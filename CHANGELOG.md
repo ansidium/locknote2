@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.3 - 2026-12-29
+
+- Keep table borders visible when cells wrap. The editor adjusts spacing as you resize the window or zoom.
+- Retry opening a busy EXE briefly during an update. If the note stays locked or changes, LockNote stops before replacing it.
+
 ## 2.3.2 - 2026-12-29
 
 - Right-click for quick edits and commands that match the selection or table.

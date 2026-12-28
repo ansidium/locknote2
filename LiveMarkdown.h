@@ -80,9 +80,10 @@ namespace LockNote
 		// TOM ranges never move the user's selection or reverse a Shift+Arrow
 		// selection. A caret move changes just the affected punctuation.
 		void update(HWND editor, HFONT font, int points, COLORREF ink, COLORREF paper,
-			COLORREF accent, bool dark, bool reparse, bool restyle)
+			COLORREF accent, bool dark, bool reparse, bool restyle, bool wrap = true)
 		{
 			if (!editor || !font || (!reparse && ranges.empty() && tables.empty())) return;
+			const bool hadTables = !tables.empty();
 			if (reparse)
 			{
 				const bool wasStyled = !ranges.empty() || !emoji.empty() || !tables.empty();
@@ -109,8 +110,8 @@ namespace LockNote
 			CHARRANGE selection{};
 			::SendMessageW(editor, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&selection));
 			const auto show = activeLines(selection);
-			if (!reparse && show.cpMin == active.cpMin && show.cpMax == active.cpMax &&
-				!tables.selectionChanged(selection)) return;
+			const bool reflow = tables.layout(editor, font, wrap, selection, reparse);
+			if (!reparse && show.cpMin == active.cpMin && show.cpMax == active.cpMax && !reflow) return;
 
 			CComPtr<IUnknown> object;
 			if (!::SendMessageW(editor, EM_GETOLEINTERFACE, 0, reinterpret_cast<LPARAM>(&object)) || !object) return;
@@ -126,7 +127,10 @@ namespace LockNote
 			{
 				CComPtr<ITextPara> paragraph;
 				if (SUCCEEDED(span->SetRange(0, EditorLength(editor))) && SUCCEEDED(span->GetPara(&paragraph)))
+				{
+					if (hadTables) paragraph->SetIndents(0, 0, 0);
 					paragraph->SetLineSpacing(tomLineSpaceMultiple, 1.15f);
+				}
 
 				LOGFONTW face{};
 				::GetObjectW(font, sizeof(face), &face);

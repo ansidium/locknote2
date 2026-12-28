@@ -986,9 +986,14 @@ function Test-NoteUpgrade {
         $manager = Start-Process -FilePath $CleanExe -PassThru -NoNewWindow
         $frame = Wait-MainWindow $manager
         Assert-True ($null -ne $frame -and $frame -ne [IntPtr]::Zero) "Upgrade needs a clean editor."
-        foreach ($result in @("RECOVERY", "BACKUP_EXISTS", "BACKUP_SAVED", "SUCCESS")) {
+        foreach ($scenario in @("RECOVERY", "BACKUP_EXISTS", "BUSY", "CHANGED", "TRANSIENT", "BACKUP_SAVED", "SUCCESS")) {
+            $result = switch ($scenario) {
+                "TRANSIENT" { "SUCCESS" }
+                "CHANGED" { "BUSY" }
+                default { $scenario }
+            }
             [IO.File]::Copy($SourceExe, $target)
-            $fixture = if ($result -eq "BACKUP_SAVED") { [version]"2.2.0.0" } else { [version]"2.3.1.0" }
+            $fixture = if ($result -eq "BACKUP_SAVED") { [version]"2.2.0.0" } else { [version]"2.3.2.0" }
             Assert-True ($native::StampPreviousVersion($SourceExe, $target, $fixture) -and
                 [Diagnostics.FileVersionInfo]::GetVersionInfo($target).FileVersionRaw -eq $fixture -and
                 $version -gt $fixture -and $native::SamePayload($SourceExe, $target)) "Failed to prepare a protected $fixture fixture."
@@ -1020,18 +1025,45 @@ function Test-NoteUpgrade {
                     Assert-True ((Get-ControlState $keep $native::BM_GETCHECK) -eq 1) "Could not enable backup retention."
                 }
                 Set-WindowTextValue $field $Password
-                Post-Command $prompt $Ids.IDOK
-                Assert-UiTransition { -not $native::IsWindowVisible($prompt) } "Upgrade prompt did not close."
+                $reader = $null
+                try {
+                    if ($scenario -in "BUSY", "TRANSIENT") {
+                        # Authentication can read the original. Publishing must still obtain exclusive access.
+                        $reader = [IO.File]::Open($target, 'Open', 'Read', 'ReadWrite,Delete')
+                    } elseif ($scenario -eq "CHANGED") {
+                        [IO.File]::SetLastWriteTimeUtc($target, [IO.File]::GetLastWriteTimeUtc($target).AddMinutes(-1))
+                    }
+                    # The handler starts the worker before returning.
+                    [void]$native::SendMessageW($prompt, $native::WM_COMMAND, [IntPtr]$Ids.IDOK, [IntPtr]::Zero)
+                    if ($scenario -eq "TRANSIENT") {
+                        # Start the short delay at staging, independently of password derivation time.
+                        $staged = Wait-Until -PollMs 5 -Condition { [IO.Directory]::GetFiles($directory, '*.tmp').Length -gt 0 }
+                        Assert-True $staged "The transient lock test did not observe the staged EXE."
+                        Start-Sleep -Milliseconds 70
+                        $reader.Dispose()
+                        $reader = $null
+                    }
+                    Assert-UiTransition { -not $native::IsWindowVisible($prompt) } "Upgrade prompt did not close for $scenario."
+                } finally {
+                    if ($reader) { $reader.Dispose() }
+                }
             }
 
             $notice = Wait-TestDialog $manager.Id $Ids.IDC_NOTE_MESSAGE
             $suffix = if ($result -like "BACKUP_*") { "`n`n$backup" } else { "" }
             $expected = @($strings | ForEach-Object { $_["IDS_UPGRADE_$result"] + $suffix })
             $actual = (Get-EditText (Get-ChildById $notice $Ids.IDC_NOTE_MESSAGE)).Replace([string][char]13, "")
-            Assert-True ($expected -ccontains $actual) "Unexpected upgrade response for $result. Received '$actual'."
+            if ($expected -cnotcontains $actual) {
+                $present = [IO.File]::Exists($target)
+                $unchanged = $present -and (Get-FileHash -LiteralPath $target).Hash -eq $oldHash
+                throw "Upgrade $scenario expected $result, received '$actual'. Target present=$present unchanged=$unchanged backup=$([IO.File]::Exists($backup))."
+            }
             Request-EditorClose $notice
-            Assert-UiTransition { $native::IsWindowEnabled($frame) } "Upgrade result did not return to the editor."
-            if ($blocker) {
+            Assert-UiTransition { -not $native::IsWindow($notice) -and $native::IsWindowEnabled($frame) } "Upgrade result did not return to the editor."
+            if ($result -eq "BUSY") {
+                Assert-True ((Get-FileHash -LiteralPath $target).Hash -eq $oldHash -and
+                    [IO.Directory]::GetFiles($directory).Length -eq 1) "Upgrade modified or left files for $scenario."
+            } elseif ($blocker) {
                 Assert-True ((Get-FileHash -LiteralPath $target).Hash -eq $oldHash -and
                     [IO.File]::ReadAllText($blocker) -ceq $runId -and [IO.Directory]::GetFiles($directory).Length -eq 2) "Upgrade touched protected files during $result."
                 [IO.File]::Delete($blocker)
@@ -1058,13 +1090,22 @@ function Test-NoteUpgrade {
             [IO.File]::Delete($target)
             Assert-True ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) "Upgrade left temporary files after $result."
         }
-        Add-StepResult "note-upgrade" "passed" "Previous-version fixtures upgraded with unchanged ciphertext, password, language and text. Checked both backup choices, wrong password and existing draft or backup."
+        Add-StepResult "note-upgrade" "passed" "Previous-version fixtures upgraded with unchanged ciphertext, password, language and text. Checked both backup choices, wrong password, existing drafts, short and persistent locks and revision conflicts."
     }
     finally {
         Stop-ProcessSafe $trial
         Stop-ProcessSafe $manager
         foreach ($file in @($target, $draft, $backup)) { [IO.File]::Delete($file) }
-        if ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) { [IO.Directory]::Delete($directory) }
+        if ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) {
+            # Windows can briefly retain the empty folder after the test editor exits.
+            Assert-UiTransition {
+                try { [IO.Directory]::Delete($directory); return $true }
+                catch [IO.IOException] {
+                    if (($_.Exception.HResult -band 0xffff) -ne 32) { throw }
+                    return $false
+                }
+            } "Test directory remained locked after closing the editor."
+        }
     }
 }
 
@@ -1511,6 +1552,53 @@ function Test-TableTools {
     }
 }
 
+function Test-WrappedTable {
+    param([IntPtr]$Frame, [IntPtr]$Editor, [string]$ShotPrefix)
+    $long = 'Дорога к маяку 🌊 ведёт вдоль берега. ' * 6
+    $rows = "| Time | Stop | Plan |`r`n| --- | --- | --- |`r`n| 9 | Port | Breakfast |`r`n| 12 | Café | $long|"
+    $previous = Get-EditText $Editor
+    Set-EditorContent $Editor $rows
+    $selection = (Get-SelectionRange $Editor) -join ','
+    Assert-UiTransition { (Get-ControlState $Editor 0x00BA) -gt 4 } "Long table cell did not wrap."
+    Send-Command $Frame $Ids.ID_NOTE_WRAP
+    Assert-UiTransition { (Get-ControlState $Editor 0x00BA) -eq 4 } "Table did not return to four source lines."
+    Send-Command $Frame $Ids.ID_NOTE_WRAP
+    Send-Command $Frame $Ids.ID_NOTE_ZOOM_IN
+    Assert-UiTransition { (Get-ControlState $Editor 0x00BA) -gt 4 } "Wrapped grid did not reflow after zoom."
+
+    # The header and two rows need four continuous horizontal rules. Sample
+    # across the editor, without assuming a theme color or a DPI scale.
+    $path = "$ShotPrefix-wrapped-table.png"
+    Assert-UiTransition {
+        [void][LockNote2FunctionalSmokeNative]::DwmFlush()
+        Save-WindowShot $Editor $path
+        $image = [Drawing.Bitmap]::FromFile($path)
+        try {
+            $lines = 0
+            $x = [int]($image.Width / 8)
+            for ($y = 0; $y -lt $image.Height - 1; $y++) {
+                $color = $image.GetPixel($x, $y).ToArgb()
+                if ($image.GetPixel($x, ($y + 1)).ToArgb() -eq $color -or
+                    ($y -gt 0 -and $image.GetPixel($x, ($y - 1)).ToArgb() -eq $color)) { continue }
+                $i = 2
+                while ($i -le 7 -and $image.GetPixel(($x * $i), $y).ToArgb() -eq $color) { $i++ }
+                if ($i -gt 7) { $lines++ }
+            }
+            return $lines -ge 4
+        } finally { $image.Dispose() }
+    } "Missing grid borders in the wrapped table."
+    $interactionShots.Add($path)
+    $native = [LockNote2FunctionalSmokeNative]
+    $horizontalScroll = 0x00100000 # WS_HSCROLL
+    Assert-UiTransition {
+        ($native::GetWindowLongPtrW($Editor, $native::GWL_STYLE).ToInt64() -band $horizontalScroll) -eq 0
+    } "Wrapped table still has a horizontal scrollbar."
+    Send-Command $Frame $Ids.ID_NOTE_ZOOM_RESET
+    Assert-True ((Get-EditText $Editor) -ceq $rows -and ((Get-SelectionRange $Editor) -join ',') -eq $selection) "Wrapping changed the Markdown or caret."
+    Send-Command $Frame $Ids.ID_EDIT_UNDO
+    Assert-True ((Get-EditText $Editor) -ceq $previous) "Reflow changed the undo history."
+}
+
 function Set-SettingsChoice {
     param([IntPtr]$Dialog, [int]$Id, [int]$Index)
     $native = [LockNote2FunctionalSmokeNative]
@@ -1703,7 +1791,8 @@ function Test-PasswordDialogTheme {
         Test-MarkdownTools $themeProcess.Id $themeHwnd $themeEditor $prefix
         Add-StepResult "markdown-tools-$suffix" "passed" "F6, menus, pointer cancellation, Unicode headings, list continuation, Tab, task conversion and undo."
         Test-TableTools $themeProcess.Id $themeHwnd $themeEditor $prefix
-        Add-StepResult "table-tools-$suffix" "passed" "Grid insert, Tab through cells, selection, rows, columns, alignment, formatting, deletion and undo."
+        Test-WrappedTable $themeHwnd $themeEditor $prefix
+        Add-StepResult "table-tools-$suffix" "passed" "Grid insert, Tab, selection, rows, columns, alignment, wrapping, zoom, visible borders and undo."
         Test-EditorSettings $themeProcess.Id $themeHwnd $themeEditor $prefix $suffix
         Add-StepResult "settings-$suffix" "passed" "Collapsed and expanded sections, theme, font, wrapping and toolbar changes, Escape, Apply and restoration."
         Set-EditorContent $themeEditor $original

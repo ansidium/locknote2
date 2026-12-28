@@ -610,8 +610,11 @@ public:
 		m_markdownChanged |= full;
 		if (m_composing) return;
 		m_markdown.update(m_view, m_fontEdit, m_nFontSize, m_viewTextColor, m_viewBackgroundColor,
-			m_findPanelAccentColor, m_isDarkThemeApplied, m_markdownChanged, full);
+			m_findPanelAccentColor, m_isDarkThemeApplied, m_markdownChanged, full, m_isWordWrapEnabled);
 		m_markdownChanged = false;
+		// RichEdit can restore its horizontal bar after reformatting a wide paragraph.
+		if (m_isWordWrapEnabled && (m_view.GetStyle() & WS_HSCROLL))
+			::SendMessageW(m_view, EM_SHOWSCROLLBAR, SB_HORZ, FALSE);
 		// A synchronous refresh can consume the pending selection timer.
 		UpdateStatusBar();
 	}
@@ -1479,6 +1482,10 @@ public:
 					return ::SendMessageW(hWnd, EM_PASTESPECIAL, CF_UNICODETEXT, 0);
 			}
 			const LRESULT result = ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
+			if (self && hWnd == self->m_view.m_hWnd &&
+				(uMsg == WM_SIZE || uMsg == EM_SETZOOM || uMsg == EM_SETTARGETDEVICE) &&
+				self->m_markdown.hasTables() && !self->m_ignoreEditNotifications && !self->m_composing)
+				::SetTimer(self->m_hWnd, kMarkdownTimer, 16, nullptr);
 			if (self && self->m_isDarkThemeApplied && (uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) &&
 				(hWnd == self->m_hFindPanelFindEdit || hWnd == self->m_hFindPanelReplaceEdit) &&
 				::GetFocus() != hWnd && ::GetWindowTextLengthW(hWnd) == 0)
