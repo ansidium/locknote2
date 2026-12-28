@@ -17,13 +17,27 @@
 
 #pragma once
 
+#include <atomic>
+#include <thread>
 #include "utils.h"
+#include "NoteUpgrade.h"
 #include "DialogStyle.h"
 
 class CPasswordDlg : public CDialogImpl<CPasswordDlg>
 {
 public:
 	enum { IDD = IDD_PASSWORD };
+
+	struct UpgradeRequest
+	{
+		std::wstring path;
+		std::optional<Utils::FileVersion> expected, source;
+		bool keepBackup{};
+		LockNote::Upgrade::Result result{ LockNote::Upgrade::Result::Failed };
+	};
+
+	CPasswordDlg(UpgradeRequest& request, bool dark)
+		: m_dual(false), m_dark(dark), m_upgrade(&request) {}
 
 	explicit CPasswordDlg(bool dualInput, std::optional<bool> dark)
 		: m_dual(dualInput), m_dark(dark) {}
@@ -34,6 +48,8 @@ public:
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
 		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
 		MESSAGE_HANDLER(WM_ACTIVATE, OnActivate)
+		MESSAGE_HANDLER(WM_TIMER, OnUpgradeTimer)
+		MESSAGE_HANDLER(WM_CTLCOLORBTN, OnColor)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
 		MESSAGE_HANDLER(WM_LBUTTONDOWN, OnFrameClick)
 		MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColor)
@@ -66,6 +82,10 @@ private:
 	static constexpr std::array<int, 2> kReveal{ IDC_PASSWORD_SHOW, IDC_PASSWORD_SHOW2 };
 	std::array<bool, 2> m_visible{};
 	std::array<RECT, 2> m_frames{};
+	UpgradeRequest* m_upgrade{};
+	static constexpr UINT_PTR kUpgradeTimer = 1;
+	std::atomic<bool> m_finished{};
+	std::jthread m_worker; // Join before releasing the dialog's password or the caller's request.
 
 	bool UseDarkTheme() const
 	{
@@ -90,7 +110,7 @@ private:
 
 	void CheckCapsLock()
 	{
-		const bool show = (!m_status || m_statusIndex != 0) && (::GetKeyState(VK_CAPITAL) & 1);
+		const bool show = !m_worker.joinable() && (!m_status || m_statusIndex != 0) && (::GetKeyState(VK_CAPITAL) & 1);
 		GetDlgItem(IDC_PASSWORD_CAPS).ShowWindow(show ? SW_SHOWNA : SW_HIDE);
 	}
 
@@ -108,11 +128,14 @@ private:
 		SetWindowTextW(WSTR(IDR_MAINFRAME).c_str());
 		ModifyStyle(0, WS_CLIPCHILDREN);
 		const bool changing = !m_dual && ::GetWindow(m_hWnd, GW_OWNER) != nullptr;
-		m_prompt = WSTR(m_dual ? IDS_ENTER_NEW_PASSWORD : changing ? IDS_CURRENT_PASSWORD : IDS_ENTER_PASSWORD);
-		SetDlgItemText(IDOK, WSTR(m_dual ? IDS_PASSWORD_CREATE_ACTION :
-			changing ? IDS_PASSWORD_CONTINUE_ACTION : IDS_PASSWORD_OPEN_ACTION).c_str());
+		const UINT prompt = m_upgrade ? IDS_UPGRADE_TITLE : m_dual ? IDS_ENTER_NEW_PASSWORD :
+			changing ? IDS_CURRENT_PASSWORD : IDS_ENTER_PASSWORD;
+		const UINT action = m_upgrade ? IDS_UPGRADE_ACTION : m_dual ? IDS_PASSWORD_CREATE_ACTION :
+			changing ? IDS_PASSWORD_CONTINUE_ACTION : IDS_PASSWORD_OPEN_ACTION;
+		m_prompt = WSTR(prompt);
+		SetDlgItemText(IDOK, WSTR(action).c_str());
 		SetDlgItemText(IDC_INFOTEXT, m_prompt.c_str());
-		SetDlgItemText(IDC_STATIC_PASSWORD1, WSTR(IDS_PASSWORD).c_str());
+		SetDlgItemText(IDC_STATIC_PASSWORD1, WSTR(m_upgrade ? IDS_CURRENT_PASSWORD : IDS_PASSWORD).c_str());
 		SetDlgItemText(IDC_STATIC_PASSWORD2, WSTR(IDS_PASSWORD_REPEAT).c_str());
 		SetDlgItemText(IDCANCEL, WSTR(IDS_CANCEL).c_str());
 		if (HWND group = GetDlgItem(IDC_STATIC))
@@ -144,7 +167,22 @@ private:
 		}
 		DialogStyle::PrepareButton(GetDlgItem(IDOK));
 		DialogStyle::PrepareButton(GetDlgItem(IDCANCEL));
-		m_style.Initialize(*this, UseDarkTheme());
+		const bool dark = UseDarkTheme();
+		if (m_upgrade)
+		{
+			AddControl(L"Static", IDC_UPGRADE_TARGET, SS_PATHELLIPSIS | SS_NOPREFIX, m_upgrade->path.c_str());
+			AddControl(L"Static", IDC_UPGRADE_INFO, SS_LEFT | SS_NOPREFIX, WSTR(IDS_UPGRADE_INFO).c_str());
+			AddControl(L"Button", IDC_UPGRADE_BACKUP, WS_TABSTOP | BS_AUTOCHECKBOX, WSTR(IDS_UPGRADE_BACKUP).c_str());
+			auto backup = GetDlgItem(IDC_UPGRADE_BACKUP);
+			if (!backup || !GetDlgItem(IDC_UPGRADE_TARGET) || !GetDlgItem(IDC_UPGRADE_INFO))
+			{
+				EndDialog(IDCANCEL);
+				return FALSE;
+			}
+			backup.SetWindowPos(GetDlgItem(IDC_PASSWORD_SHOW), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+			DialogStyle::ApplyExplorerTheme(backup, dark);
+		}
+		m_style.Initialize(*this, dark);
 		Layout();
 		CenterWindow(GetParent());
 		GetDlgItem(IDC_PASSWORD1).SetFocus();
@@ -163,7 +201,7 @@ private:
 	{
 		const auto px = [this](int value) { return m_style.Px(value); };
 		const auto measure = [this](UINT id) { return DialogStyle::Measure(*this, m_style.body, WSTR(id)); };
-		const auto label = measure(IDS_PASSWORD);
+		const auto label = measure(m_upgrade ? IDS_CURRENT_PASSWORD : IDS_PASSWORD);
 		const int labelHeight = label.cy;
 		const int margin = px(24), gap = px(12);
 		const int emptyWidth = measure(IDS_PASSWORD_EMPTY).cx;
@@ -175,11 +213,27 @@ private:
 				static_cast<int>(measure(IDS_PASSWORD_READY).cx) });
 			content = (std::max)(content, static_cast<int>(measure(IDS_PASSWORD_REPEAT).cx) + gap + feedbackWidth);
 		}
+		if (m_upgrade)
+		{
+			content = (std::max)({ content, px(416), static_cast<int>(measure(IDS_UPGRADE_BACKUP).cx) + px(32),
+				static_cast<int>(label.cx + measure(IDS_INVALID_PASSWORD).cx) + gap });
+		}
 		const int width = content + 2 * margin;
 		const int promptHeight = DialogStyle::TextHeight(*this, m_style.heading, m_prompt, content);
 		GetDlgItem(IDC_INFOTEXT).SetFont(m_style.heading, FALSE);
 		DialogStyle::Place(GetDlgItem(IDC_INFOTEXT), margin, px(16), content, promptHeight);
-		int y = px(16) + promptHeight + px(18);
+		int y = px(16) + promptHeight;
+		if (m_upgrade)
+		{
+			y += px(8);
+			GetDlgItem(IDC_UPGRADE_TARGET).SetFont(m_style.action, FALSE);
+			DialogStyle::Place(GetDlgItem(IDC_UPGRADE_TARGET), margin, y, content, labelHeight + px(2));
+			y += labelHeight + px(8);
+			const int infoHeight = DialogStyle::TextHeight(*this, m_style.body, WSTR(IDS_UPGRADE_INFO), content);
+			DialogStyle::Place(GetDlgItem(IDC_UPGRADE_INFO), margin, y, content, infoHeight);
+			y += infoHeight;
+		}
+		y += px(18);
 		DialogStyle::Place(GetDlgItem(IDC_PASSWORD_CAPS), margin + content - capsWidth, y, capsWidth, labelHeight);
 		for (size_t i = 0; i < (m_dual ? 2u : 1u); ++i)
 		{
@@ -195,7 +249,13 @@ private:
 			DialogStyle::Place(GetDlgItem(kEdit[i]), x, y + (height - labelHeight) / 2, revealX - x, labelHeight);
 			SendDlgItemMessage(kEdit[i], EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(px(8), px(4)));
 			DialogStyle::Place(GetDlgItem(kReveal[i]), revealX, y + (height - target) / 2, target, target);
-			y += height + (m_dual && i == 0 ? px(14) : px(20));
+			y += height + px(m_upgrade ? 12 : m_dual && i == 0 ? 14 : 20);
+		}
+		if (m_upgrade)
+		{
+			const int checkHeight = (std::max)(labelHeight + px(4), px(24));
+			DialogStyle::Place(GetDlgItem(IDC_UPGRADE_BACKUP), margin, y, content, checkHeight);
+			y += checkHeight + px(16);
 		}
 		ShowFeedback();
 		const int buttonWidth = (content - px(8)) / 2;
@@ -206,6 +266,7 @@ private:
 
 	LRESULT OnFrameClick(UINT, WPARAM wParam, LPARAM lParam, BOOL& handled)
 	{
+		if (m_worker.joinable()) return 0;
 		POINT pt{ static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)) };
 		for (size_t i = 0; i < m_frames.size(); ++i)
 		{
@@ -254,6 +315,7 @@ private:
 
 	LRESULT OnReveal(WORD, WORD id, HWND, BOOL&)
 	{
+		if (m_worker.joinable()) return 0;
 		const size_t index = id == IDC_PASSWORD_SHOW2 ? 1 : 0;
 		SetVisible(index, !m_visible[index]);
 		return 0;
@@ -296,7 +358,7 @@ private:
 		}
 
 		// Avoid converting or retaining a second password. Wipe both temporary buffers.
-		std::vector<wchar_t> a(static_cast<size_t>(first) + 1), b(m_dual ? a.size() : 0);
+		CryptoPP::SecBlock<wchar_t> a(static_cast<size_t>(first) + 1), b(m_dual ? a.size() : 0);
 		const UINT read = GetDlgItemText(IDC_PASSWORD1, a.data(), first + 1);
 		bool valid = read == static_cast<UINT>(first);
 		if (m_dual)
@@ -304,11 +366,9 @@ private:
 			valid = valid && GetDlgItemText(IDC_PASSWORD2, b.data(), second + 1) == static_cast<UINT>(second) &&
 				CryptoPP::VerifyBufsEqual(reinterpret_cast<const CryptoPP::byte*>(a.data()),
 					reinterpret_cast<const CryptoPP::byte*>(b.data()), static_cast<size_t>(first) * sizeof(wchar_t));
-			SecureZeroMemory(b.data(), b.size() * sizeof(wchar_t));
 		}
 		if (valid && submit)
 			m_password = wchar_to_utf8(a.data());
-		SecureZeroMemory(a.data(), a.size() * sizeof(wchar_t));
 		if (m_dual)
 			SetStatus(valid ? IDS_PASSWORD_READY : IDS_PASSWORD_MISMATCH, 1);
 		if (!valid && submit)
@@ -316,10 +376,76 @@ private:
 		return valid;
 	}
 
+	void SetUpgradeBusy(bool busy)
+	{
+		for (int id : { IDC_PASSWORD1, IDC_PASSWORD_SHOW, IDC_UPGRADE_BACKUP, IDOK, IDCANCEL })
+			GetDlgItem(id).EnableWindow(!busy);
+		::EnableMenuItem(::GetSystemMenu(m_hWnd, FALSE), SC_CLOSE, MF_BYCOMMAND | (busy ? MF_GRAYED : MF_ENABLED));
+		SetDlgItemText(IDOK, WSTR(busy ? IDS_UPGRADE_PROGRESS : IDS_UPGRADE_ACTION).c_str());
+		CheckCapsLock();
+	}
+
+	void StartUpgrade()
+	{
+		m_upgrade->keepBackup = IsDlgButtonChecked(IDC_UPGRADE_BACKUP) == BST_CHECKED;
+		SetVisible(0, false);
+		SetDlgItemText(IDC_PASSWORD1, L"");
+		m_finished = false;
+		// Keep the modal dialog responsive. Only the worker touches the password until it finishes.
+		if (::SetTimer(m_hWnd, kUpgradeTimer, 50, nullptr))
+		{
+			try
+			{
+				m_worker = std::jthread([this] {
+					try
+					{
+						m_upgrade->result = LockNote::Upgrade::Apply(m_upgrade->path, m_password,
+							m_upgrade->expected, m_upgrade->source, m_upgrade->keepBackup);
+					}
+					catch (...) { m_upgrade->result = LockNote::Upgrade::Result::CheckFiles; }
+					CryptoPP::SecureWipeBuffer(m_password.data(), m_password.size());
+					m_password.clear();
+					m_finished = true;
+				});
+			}
+			catch (...) { ::KillTimer(m_hWnd, kUpgradeTimer); }
+			if (m_worker.joinable())
+			{
+				SetUpgradeBusy(true);
+				return;
+			}
+		}
+		CryptoPP::SecureWipeBuffer(m_password.data(), m_password.size());
+		m_password.clear();
+		m_upgrade->result = LockNote::Upgrade::Result::Failed;
+		EndDialog(IDOK);
+	}
+
+	LRESULT OnUpgradeTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
+	{
+		handled = timer == kUpgradeTimer && m_worker.joinable();
+		if (!handled || !m_finished.load()) return 0;
+		::KillTimer(m_hWnd, kUpgradeTimer);
+		m_worker.join();
+		if (m_upgrade->result == LockNote::Upgrade::Result::WrongPassword)
+		{
+			SetUpgradeBusy(false);
+			SetStatus(IDS_INVALID_PASSWORD);
+			GetDlgItem(IDC_PASSWORD1).SetFocus();
+		}
+		else EndDialog(IDOK);
+		return 0;
+	}
+
 	LRESULT OnCloseCmd(WORD, WORD id, HWND, BOOL&)
 	{
-		if (id == IDCANCEL || Validate(true))
-			EndDialog(id);
+		if (m_worker.joinable()) return 0;
+		if (id == IDCANCEL) EndDialog(id);
+		else if (Validate(true))
+		{
+			if (m_upgrade) StartUpgrade();
+			else EndDialog(id);
+		}
 		return 0;
 	}
 
@@ -339,20 +465,22 @@ private:
 	LRESULT OnColor(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
 	{
 		const auto dc = reinterpret_cast<HDC>(wParam);
-		if (message == WM_CTLCOLOREDIT)
+		const auto control = reinterpret_cast<HWND>(lParam);
+		if (message == WM_CTLCOLOREDIT || (message == WM_CTLCOLORSTATIC && control == GetDlgItem(IDC_PASSWORD1)))
 		{
 			::SetTextColor(dc, m_style.foreground);
 			::SetBkColor(dc, m_style.input);
 			return reinterpret_cast<LRESULT>(m_style.field.m_hBrush);
 		}
-		if (message == WM_CTLCOLORSTATIC)
+		if (message == WM_CTLCOLORSTATIC || message == WM_CTLCOLORBTN)
 		{
-			const auto control = reinterpret_cast<HWND>(lParam);
 			COLORREF color = m_style.foreground;
 			if (control == GetDlgItem(IDC_PASSWORD_STATUS))
 				color = m_status == IDS_PASSWORD_READY ? m_style.success : m_style.error;
 			else if (control == GetDlgItem(IDC_PASSWORD_CAPS))
 				color = m_style.warning;
+			else if (m_upgrade && control == GetDlgItem(IDC_UPGRADE_INFO))
+				color = m_style.muted;
 			::SetTextColor(dc, color);
 			::SetBkColor(dc, m_style.surface);
 		}

@@ -2,9 +2,9 @@
 
 **One encrypted note, one Windows EXE.** Open the file with your password and edit Markdown offline. The editor travels with the note.
 
-[Release 2.3.0](https://github.com/ansidium/locknote2/releases/tag/v2.3.0) · [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.3.0/LockNote-2.3.0-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.3.0/LockNote-2.3.0-x86.zip) · [SHA256SUMS.txt](https://github.com/ansidium/locknote2/releases/download/v2.3.0/SHA256SUMS.txt) · [Русский](README.ru.md)
+[Release 2.3.1](https://github.com/ansidium/locknote2/releases/tag/v2.3.1) · [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.3.1/LockNote-2.3.1-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.3.1/LockNote-2.3.1-x86.zip) · [SHA256SUMS.txt](https://github.com/ansidium/locknote2/releases/download/v2.3.1/SHA256SUMS.txt) · [Русский](README.ru.md)
 
-**Never overwrite an EXE that contains a note.** To upgrade, use **Ctrl+Shift+S** in your old copy to save an encrypted `.ln2` if supported. Open it in 2.3.0 with **Ctrl+O** and save a new `.exe` copy. Keep the original until you’ve checked the new file.
+**Never extract the new EXE over an existing note.** [How to update an EXE note](#update-an-exe-note)
 
 ![Editing a Markdown travel checklist in LockNote 2](docs/markdown-en.png)
 
@@ -17,6 +17,21 @@
 
 ![Setting and confirming a password for a new note](docs/password-en.png)
 
+## Update an EXE note
+
+1. Save and close your note from version 2.2.0 or 2.3.0 of this fork. Back it up in a separate folder.
+2. Run the blank `LockNote2.exe` from version 2.3.1. Before typing anything, choose **File → Update another EXE note…**.
+3. Select the old EXE and enter its password. To keep the original beside the updated note, select **Keep a backup (.bak)**. Click **Update**.
+4. Reopen the note under its original name with the same password and check the text.
+
+When updating `Trip.exe`, LockNote renames the original to `Trip.exe.bak`. By default, it deletes this backup after verifying the new EXE.
+
+LockNote stops the update if it finds `Trip.exe.bak` or `Trip.exe.recovery.ln2`. Check the existing backup and move it to another folder. If there’s a draft, open the old note, [recover your edits](#saving-and-recovery) and save them before trying again.
+
+**If replacement fails**, keep both files. If `Trip.exe` is missing, copy `Trip.exe.bak` to an unused name such as `Trip-original.exe`. Only run copies you trust.
+
+**Manual transfer.** In the old version, save a `.ln2` copy with **Ctrl+Shift+S**. Open it in 2.3.1 with **Ctrl+O** and press **Ctrl+Shift+S** again to save an `.exe` copy under a new name.
+
 ## Editing
 
 Markdown appears as you type. Move the caret to a line or select text to see its markup. LockNote saves the original Markdown, displays image descriptions and treats HTML as text. It never fetches linked content.
@@ -26,12 +41,19 @@ Markdown appears as you type. Move the caret to a line or select text to see its
 | Save the current note | Ctrl+S |
 | Save a copy and keep editing the original | Ctrl+Shift+S |
 | Open an encrypted `.ln2` in another window | Ctrl+O |
-| Toggle bold or italic in the editor | Ctrl+B or Ctrl+I |
+| Bold, italic or strikethrough | Ctrl+B, Ctrl+I or Ctrl+Shift+X |
 | Undo | Ctrl+Z |
+| Redo | Ctrl+Y or Ctrl+Shift+Z |
+| Go to a line number | Ctrl+G |
+| Insert local time and date | F5 |
+| Zoom in or out | Ctrl++, Ctrl+- or Ctrl+mouse wheel |
+| Reset zoom to 100% | Ctrl+0 |
 | Find or replace | Ctrl+F or Ctrl+H |
 | Next or previous match | F3 or Shift+F3 |
 | Next or previous match in the search field | Enter or Shift+Enter |
 | Open the command palette | Ctrl+Shift+P |
+
+Use **View** to adjust zoom from 50% to 300% or toggle **Word wrap**. Both settings last until you close the window. Wrapping leaves line numbers unchanged. Editor messages follow the light or dark theme.
 
 In the palette, type to filter and use ↑, ↓, Page Up or Page Down to select a command. Press Enter to run it or Esc to close. Tab and Shift+Tab move between controls.
 
@@ -54,7 +76,7 @@ This independent fork of [Steganos LockNote](https://github.com/steganos-oss/loc
 On Windows 10 or 11, install Git, PowerShell 7 and Visual Studio 2022 or newer with **Desktop development with C++**, the x86/x64 MSVC tools, ATL, Windows SDK and vcpkg.
 
 ```powershell
-git clone --branch v2.3.0 --depth 1 https://github.com/ansidium/locknote2.git
+git clone --branch v2.3.1 --depth 1 https://github.com/ansidium/locknote2.git
 cd locknote2
 pwsh -NoProfile -File ./scripts/windows-qa.ps1 -SkipCodeAnalysis -SkipSmoke -SkipCppcheck
 ```

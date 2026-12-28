@@ -76,10 +76,7 @@ namespace Utils
 		return length > 0 ? std::wstring(resource, static_cast<size_t>(length)) : std::wstring{};
 	}
 
-	inline int MessageBox(HWND hWnd, const std::wstring& text, UINT uType)
-	{
-		return ::MessageBox(hWnd, text.c_str(), WSTR(IDR_MAINFRAME).c_str(), uType);
-	}
+	inline int ShowNoteMessage(HWND owner, const std::wstring& text, UINT flags, bool dark);
 
 	inline bool HasExtension(std::string_view path, std::string_view extension)
 	{
@@ -382,7 +379,7 @@ namespace Utils
 			}
 			data = std::move(encrypted.value);
 		}
-		else if (Utils::MessageBox(hWnd, WSTR(IDS_TEXT_IS_ENCRYPTED), MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
+		else if (Utils::ShowNoteMessage(hWnd, WSTR(IDS_TEXT_IS_ENCRYPTED), MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING, useDarkTheme) != IDOK)
 		{
 			return false;
 		}

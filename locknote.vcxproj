@@ -249,6 +249,9 @@
     <ClInclude Include="LiveMarkdown.h" />
     <ClInclude Include="CommandPalette.h" />
     <ClInclude Include="FileVersion.h" />
+    <ClInclude Include="NoteUpgrade.h" />
+    <ClInclude Include="NoteMessage.h" />
+    <ClInclude Include="NoteNavigation.h" />
     <ClInclude Include="RecoveryDraft.h" />
     <ClInclude Include="DraftWriter.h" />
     <ClInclude Include="TextImport.h" />

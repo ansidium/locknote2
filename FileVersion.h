@@ -7,6 +7,14 @@
 
 namespace Utils
 {
+	// Keep the path convention shared with already running 2.x editors.
+	inline std::wstring InstanceName(std::wstring path)
+	{
+		for (auto& ch : path)
+			if (ch == L'\\' || ch == L':') ch = L'_';
+		return path;
+	}
+
 	struct FileVersion
 	{
 		DWORD volume, indexHigh, indexLow, sizeHigh, sizeLow, timeHigh, timeLow;

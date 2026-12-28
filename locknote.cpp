@@ -31,6 +31,7 @@
 
 
 #include "AboutDlg.h"
+#include "NoteMessage.h"
 #include "PasswordDlg.h"
 #include "MainFrm.h"
 
@@ -113,37 +114,37 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	CMessageLoop theLoop;
 	_Module.AddMessageLoop(&theLoop);
 
+	CMainFrame wndMain;
+	// Use the saved presentation settings for the very first visible dialog.
+	int parsedValue = 0;
+	std::string language, theme;
+	Utils::LoadResource("LANGID", "INFORMATION", language);
+	wndMain.SetLanguage(Utils::TryParseInt(language, parsedValue) ? parsedValue : 0);
+	Utils::LoadResource("THEMEMODE", "INFORMATION", theme);
+	wndMain.SetThemeMode(Utils::TryParseInt(theme, parsedValue) ? parsedValue : static_cast<int>(ThemeMode::System));
+
 	std::wstring documentPath;
 	if (__argc == 2 && LockNote::Core::FileDocumentService::HasModernDocumentExtension(__wargv[1]))
 	{
 		std::wstring directory;
 		if (!Utils::GetFullPathAndDirectory(__wargv[1], documentPath, directory))
 		{
-			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, wndMain.ShouldUseDarkTheme());
 			return -1;
 		}
 	}
 	else if (__argc > 1)
 	{
-		ImportTextFiles(nullptr, std::vector<std::wstring>(__wargv + 1, __wargv + __argc), false);
+		ImportTextFiles(nullptr, std::vector<std::wstring>(__wargv + 1, __wargv + __argc), wndMain.ShouldUseDarkTheme());
 		return 0;
 	}
 
-	std::string szFileMappingName = wstring_to_utf8(documentPath.empty() ? std::wstring(szModulePath) : documentPath);
-	std::replace_if(
-		szFileMappingName.begin(),
-		szFileMappingName.end(),
-		[](const char ch)
-		{
-			return ch == '\\' || ch == ':';
-		},
-		'_');
-
+	const auto mapping = Utils::InstanceName(documentPath.empty() ? std::wstring(szModulePath) : documentPath);
 	CAtlFileMapping<HWND> fmSingleInstanceHWND;
 	BOOL bAlreadyExisted = FALSE;
-	if (FAILED(fmSingleInstanceHWND.MapSharedMem(sizeof(HWND), utf8_to_wstring(szFileMappingName).c_str(), &bAlreadyExisted)))
+	if (FAILED(fmSingleInstanceHWND.MapSharedMem(sizeof(HWND), mapping.c_str(), &bAlreadyExisted)))
 	{
-		Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+		Utils::ShowNoteMessage(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, wndMain.ShouldUseDarkTheme());
 		return -1;
 	}
 	if (bAlreadyExisted)
@@ -156,26 +157,17 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	std::string text;
 	std::string data;
 	std::string password;
-	CMainFrame wndMain;
 	wndMain.m_documentPath = documentPath;
 	wndMain.m_modulePath = szModulePath;
 	wndMain.m_moduleVersion = Utils::ReadFileVersion(szModulePath);
 	const auto sourceVersion = documentPath.empty() ? wndMain.m_moduleVersion : Utils::ReadFileVersion(documentPath);
-
-	// Use the saved presentation settings for the very first visible dialog.
-	int parsedValue = 0;
-	std::string language, theme;
-	Utils::LoadResource("LANGID", "INFORMATION", language);
-	wndMain.SetLanguage(Utils::TryParseInt(language, parsedValue) ? parsedValue : 0);
-	Utils::LoadResource("THEMEMODE", "INFORMATION", theme);
-	wndMain.SetThemeMode(Utils::TryParseInt(theme, parsedValue) ? parsedValue : static_cast<int>(ThemeMode::System));
 
 	if (!documentPath.empty())
 	{
 		auto source = LockNote::Core::FileDocumentService::ReadAllText(documentPath);
 		if (!source.succeeded)
 		{
-			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, wndMain.ShouldUseDarkTheme());
 			return -1;
 		}
 		password = GetPasswordDlg(nullptr, wndMain.ShouldUseDarkTheme());
@@ -186,7 +178,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		auto opened = LockNote::Core::ModernDocumentService::DecryptDocument(source.documentText, password);
 		if (!opened.succeeded || wstring_to_utf8(utf8_to_wstring(opened.plaintext)) != opened.plaintext)
 		{
-			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, wndMain.ShouldUseDarkTheme());
 			return -1;
 		}
 		wndMain.m_documentSnapshot = std::move(source.documentText);
@@ -202,7 +194,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		}
 		if (!Utils::DecryptString(data, password, text))
 		{
-			MessageBox(NULL, WSTR(IDS_INVALID_PASSWORD), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(nullptr, WSTR(IDS_INVALID_PASSWORD), MB_OK | MB_ICONERROR, wndMain.ShouldUseDarkTheme());
 			return -1;
 		}
 	}

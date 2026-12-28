@@ -183,7 +183,7 @@ private:
 			SW_SHOWNORMAL);
 		if (reinterpret_cast<INT_PTR>(result) <= 32)
 		{
-			Utils::MessageBox(*this, WSTR(IDS_WEBSITE_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(*this, WSTR(IDS_WEBSITE_FAILED), MB_OK | MB_ICONERROR, m_dark);
 		}
 		return 0;
 	}

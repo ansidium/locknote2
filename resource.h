@@ -90,6 +90,22 @@
 #define IDS_CURRENT_PASSWORD             282
 #define IDS_WEBSITE_FAILED               283
 #define IDS_COMMAND_RUN                  284
+#define IDS_UPGRADE_MENU                 285
+#define IDS_UPGRADE_TITLE                286
+#define IDS_UPGRADE_ACTION               287
+#define IDS_UPGRADE_INFO                 288
+#define IDS_UPGRADE_PROGRESS             289
+#define IDS_UPGRADE_SUCCESS              290
+#define IDS_UPGRADE_INVALID              291
+#define IDS_UPGRADE_CURRENT              292
+#define IDS_UPGRADE_BUSY                 293
+#define IDS_UPGRADE_RECOVERY             294
+#define IDS_UPGRADE_BACKUP_EXISTS        295
+#define IDS_UPGRADE_FAILED               296
+#define IDS_UPGRADE_CHECK_FILES          297
+#define IDS_UPGRADE_BACKUP               298
+#define IDS_UPGRADE_BACKUP_SAVED         299
+#define IDD_NOTE_MESSAGE                 300
 #define IDC_PASSWORD2                   1000
 #define IDC_PASSWORD1                   1002
 #define IDC_INFOTEXT                    1003
@@ -106,6 +122,10 @@
 #define IDC_FIND_PANEL_STATUS           1014
 #define IDC_PASSWORD_SHOW2              1015
 #define IDC_NOTE_EDITOR                 1016
+#define IDC_UPGRADE_TARGET              1017
+#define IDC_UPGRADE_INFO                1018
+#define IDC_UPGRADE_BACKUP              1019
+#define IDC_NOTE_MESSAGE                1020
 #define ID_FONT_ARIAL                   32586
 #define ID_FONT_COURIER_NEW             32587
 #define ID_FONT_LUCIDA_CONSOLE          32588
@@ -139,6 +159,29 @@
 #define ID_EDIT_REPLACE_PANEL           32802
 #define ID_MARKDOWN_BOLD                32805
 #define ID_MARKDOWN_ITALIC              32806
+#define ID_MARKDOWN_STRIKE              32815
+#define IDD_GOTO_LINE                   301
+#define IDS_NOTE_REDO                   302
+#define IDS_NOTE_DATE                   303
+#define IDS_NOTE_WRAP                   304
+#define IDS_NOTE_GOTO                   305
+#define IDS_GOTO_PROMPT                 306
+#define IDS_GOTO_ERROR                  307
+#define IDS_GOTO_ACTION                 308
+#define IDS_NOTE_ZOOM_IN                309
+#define IDS_NOTE_ZOOM_OUT               310
+#define IDS_NOTE_ZOOM_RESET             311
+#define IDC_GOTO_LINE                   1021
+#define IDC_GOTO_PROMPT                 1022
+#define IDC_GOTO_ERROR                  1023
+#define ID_NOTE_REDO                    32808
+#define ID_NOTE_GOTO                    32809
+#define ID_NOTE_DATE                    32810
+#define ID_NOTE_WRAP                    32811
+#define ID_NOTE_ZOOM_IN                 32812
+#define ID_NOTE_ZOOM_OUT                32813
+#define ID_NOTE_ZOOM_RESET              32814
+#define ID_FILE_UPGRADE                 32807
 #define ID_VIEW_COMMAND_PALETTE         32803
 
 #define NAME_FONT_ARIAL                "Arial"
@@ -153,9 +196,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        285
-#define _APS_NEXT_COMMAND_VALUE         32807
-#define _APS_NEXT_CONTROL_VALUE         1017
+#define _APS_NEXT_RESOURCE_VALUE        312
+#define _APS_NEXT_COMMAND_VALUE         32816
+#define _APS_NEXT_CONTROL_VALUE         1024
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

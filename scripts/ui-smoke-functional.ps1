@@ -94,6 +94,66 @@ public static class LockNote2FunctionalSmokeNative {
     public const int BS_CHECKBOX = 0x00000002;
     public const int BS_AUTOCHECKBOX = 0x00000003;
     public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
+
+    // Read only data resources from the roundtrip EXE. Write only to a separate disposable copy.
+    private delegate bool LanguageCallback(IntPtr module, IntPtr type, IntPtr name, ushort language, IntPtr arg);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadLibraryExW(string path, IntPtr file, uint flags);
+    [DllImport("kernel32.dll")] private static extern bool FreeLibrary(IntPtr module);
+    [DllImport("kernel32.dll")] private static extern bool EnumResourceLanguagesW(IntPtr module, IntPtr type, IntPtr name, LanguageCallback callback, IntPtr arg);
+    [DllImport("kernel32.dll")] private static extern IntPtr FindResourceExW(IntPtr module, IntPtr type, IntPtr name, ushort language);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindResourceW(IntPtr module, string name, string type);
+    [DllImport("kernel32.dll")] private static extern uint SizeofResource(IntPtr module, IntPtr resource);
+    [DllImport("kernel32.dll")] private static extern IntPtr LoadResource(IntPtr module, IntPtr resource);
+    [DllImport("kernel32.dll")] private static extern IntPtr LockResource(IntPtr data);
+    [DllImport("version.dll", CharSet = CharSet.Unicode)] private static extern bool VerQueryValueW(IntPtr data, string key, out IntPtr value, out uint size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr BeginUpdateResourceW(string path, bool deleteExisting);
+    [DllImport("kernel32.dll")] private static extern bool UpdateResourceW(IntPtr update, IntPtr type, IntPtr name, ushort language, byte[] data, uint size);
+    [DllImport("kernel32.dll")] private static extern bool EndUpdateResourceW(IntPtr update, bool discard);
+
+    public static bool StampPreviousVersion(string source, string copy, Version previous) {
+        IntPtr image = LoadLibraryExW(source, IntPtr.Zero, 2); // LOAD_LIBRARY_AS_DATAFILE
+        if (image == IntPtr.Zero) return false;
+        try {
+            IntPtr update = BeginUpdateResourceW(copy, false);
+            if (update == IntPtr.Zero) return false;
+            bool ok = false;
+            try {
+                ok = EnumResourceLanguagesW(image, (IntPtr)16, (IntPtr)1, (module, type, name, lang, arg) => {
+                    IntPtr res = FindResourceExW(module, type, name, lang);
+                    uint size = SizeofResource(module, res);
+                    IntPtr data = LockResource(LoadResource(module, res)), info;
+                    uint length;
+                    if (data == IntPtr.Zero || !VerQueryValueW(data, "\\", out info, out length) ||
+                        length != 52 || (uint)Marshal.ReadInt32(info) != 0xFEEF04BD) return false;
+                    long offset = info.ToInt64() - data.ToInt64();
+                    if (offset < 0 || offset + length > size) return false;
+                    byte[] bytes = new byte[size];
+                    Marshal.Copy(data, bytes, 0, bytes.Length);
+                    // File and product versions in VS_FIXEDFILEINFO, leaving all localized strings intact.
+                    int ms = (previous.Major << 16) | previous.Minor, ls = (previous.Build << 16) | previous.Revision;
+                    Buffer.BlockCopy(new int[] { ms, ls, ms, ls }, 0, bytes, (int)offset + 8, 16);
+                    return UpdateResourceW(update, type, name, lang, bytes, size);
+                }, IntPtr.Zero);
+            } finally { ok = EndUpdateResourceW(update, !ok) && ok; }
+            return ok;
+        } finally { FreeLibrary(image); }
+    }
+
+    private static string ReadPayload(string path) {
+        IntPtr image = LoadLibraryExW(path, IntPtr.Zero, 2);
+        if (image == IntPtr.Zero) return null;
+        try {
+            IntPtr res = FindResourceW(image, "CONTENT", "PAYLOAD");
+            IntPtr data = LockResource(LoadResource(image, res));
+            int size = checked((int)SizeofResource(image, res));
+            return data == IntPtr.Zero || size < 2 ? null : Marshal.PtrToStringAnsi(data, size);
+        } finally { FreeLibrary(image); }
+    }
+
+    public static bool SamePayload(string source, string target) {
+        string payload = ReadPayload(source);
+        return payload != null && payload == ReadPayload(target);
+    }
 }
 "@
 
@@ -114,10 +174,23 @@ $Ids = @{
     IDC_PASSWORD_STATUS = 1009
     IDC_PASSWORD_CAPS = 1010
     IDC_PASSWORD_SHOW2 = 1015
+    IDC_UPGRADE_TARGET = 1017
+    IDC_UPGRADE_INFO = 1018
+    IDC_UPGRADE_BACKUP = 1019
     IDC_COMMAND_PALETTE_SEARCH = 1011
     IDC_COMMAND_PALETTE_LIST = 1012
     IDC_COMMAND_PALETTE_STATUS = 1013
     ID_FILE_SAVE = 57603
+    ID_FILE_UPGRADE = 32807
+    ID_NOTE_REDO = 32808
+    ID_NOTE_GOTO = 32809
+    ID_NOTE_DATE = 32810
+    ID_NOTE_WRAP = 32811
+    ID_NOTE_ZOOM_IN = 32812
+    ID_NOTE_ZOOM_RESET = 32814
+    IDC_NOTE_MESSAGE = 1020
+    IDC_GOTO_LINE = 1021
+    IDC_GOTO_ERROR = 1023
     ID_EDIT_UNDO = 0xE12B
     ID_EDIT_FIND = 57636
     ID_EDIT_FINDNEXT = 32780
@@ -126,6 +199,7 @@ $Ids = @{
     ID_VIEW_COMMAND_PALETTE = 32803
     ID_MARKDOWN_BOLD = 32805
     ID_MARKDOWN_ITALIC = 32806
+    ID_MARKDOWN_STRIKE = 32815
     IDC_NOTE_EDITOR = 1016
     ID_THEME_LIGHT = 32799
     ID_THEME_DARK = 32800
@@ -844,6 +918,114 @@ function Assert-DraftProtected {
     }
 }
 
+function Submit-NoteFile {
+    param([int]$ProcessId, [string]$Path)
+    $picker = Wait-TestDialog $ProcessId $Ids.IDOK
+    $fileName = Get-ChildById $picker 1148
+    if ($fileName -eq [IntPtr]::Zero) { $fileName = Get-ChildById $picker 1152 }
+    Assert-True ($fileName -ne [IntPtr]::Zero) "File name control missing."
+    Set-WindowTextValue $fileName $Path
+    Post-Command $picker $Ids.IDOK
+    Assert-UiTransition { -not [LockNote2FunctionalSmokeNative]::IsWindowVisible($picker) } "File picker did not close."
+}
+
+function Test-NoteUpgrade {
+    param([string]$CleanExe, [string]$SourceExe, [string]$Password, [string]$Text)
+    $native = [LockNote2FunctionalSmokeNative]
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($CleanExe).FileVersionRaw
+    $strings = $labels.Values
+    $directory = Join-Path $resolvedOutputDir ("upgrade-" + [guid]::NewGuid().ToString("N"))
+    $target = Join-Path $directory "Старая заметка.exe"
+    $backup = "$target.bak"
+    $draft = "$target.recovery.ln2"
+    $manager = $trial = $null
+    [void][IO.Directory]::CreateDirectory($directory)
+    try {
+        $manager = Start-Process -FilePath $CleanExe -PassThru -NoNewWindow
+        $frame = Wait-MainWindow $manager
+        Assert-True ($null -ne $frame -and $frame -ne [IntPtr]::Zero) "Upgrade needs a clean editor."
+        foreach ($result in @("RECOVERY", "BACKUP_EXISTS", "BACKUP_SAVED", "SUCCESS")) {
+            [IO.File]::Copy($SourceExe, $target)
+            $fixture = if ($result -eq "BACKUP_SAVED") { [version]"2.2.0.0" } else { [version]"2.3.0.0" }
+            Assert-True ($native::StampPreviousVersion($SourceExe, $target, $fixture) -and
+                [Diagnostics.FileVersionInfo]::GetVersionInfo($target).FileVersionRaw -eq $fixture -and
+                $version -gt $fixture -and $native::SamePayload($SourceExe, $target)) "Failed to prepare a protected $fixture fixture."
+            $oldHash = (Get-FileHash -LiteralPath $target).Hash
+            $blocker = if ($result -eq "RECOVERY") { $draft } elseif ($result -eq "BACKUP_EXISTS") { $backup }
+            if ($blocker) { [IO.File]::WriteAllText($blocker, $runId) }
+            Post-Command $frame $Ids.ID_FILE_UPGRADE
+            Submit-NoteFile $manager.Id $target
+            if (-not $blocker) {
+                $prompt = Wait-TestDialog $manager.Id $Ids.IDC_UPGRADE_TARGET
+                $field = Get-ChildById $prompt $Ids.IDC_PASSWORD1
+                $keep = Get-ChildById $prompt $Ids.IDC_UPGRADE_BACKUP
+                $status = Get-ChildById $prompt $Ids.IDC_PASSWORD_STATUS
+                $shownPath = Get-WindowTextValue (Get-ChildById $prompt $Ids.IDC_UPGRADE_TARGET)
+                Assert-True ($shownPath.EndsWith([IO.Path]::GetFileName($target)) -and
+                    $native::IsWindowVisible((Get-ChildById $prompt $Ids.IDC_UPGRADE_INFO))) "Missing upgrade target or instructions."
+                Assert-True ($native::IsWindowVisible($keep) -and (Get-ControlState $keep $native::BM_GETCHECK) -eq 0) "Backup retention must start unchecked."
+                if ($result -eq "BACKUP_SAVED") {
+                    $errors = @($strings | ForEach-Object { $_["IDS_INVALID_PASSWORD"] })
+                    Set-WindowTextValue $field "incorrect-$runId"
+                    Post-Command $prompt $Ids.IDOK
+                    Assert-UiTransition {
+                        (Get-InputState $prompt).Focus -eq $field -and (Get-ControlState $field 0x000E) -eq 0 -and
+                        (Get-ControlState $field $native::EM_GETPASSWORDCHAR) -ne 0 -and $native::IsWindowVisible($status) -and
+                        $errors -ccontains (Get-WindowTextValue $status)
+                    } "Wrong password did not clear, mask and refocus the field with an inline error."
+                    Assert-True ((Get-FileHash -LiteralPath $target).Hash -eq $oldHash -and -not [IO.File]::Exists($backup)) "Wrong password modified the note or created a backup."
+                    [void](Get-ControlState $keep 0x00F5) # BM_CLICK
+                    Assert-True ((Get-ControlState $keep $native::BM_GETCHECK) -eq 1) "Could not enable backup retention."
+                }
+                Set-WindowTextValue $field $Password
+                Post-Command $prompt $Ids.IDOK
+                Assert-UiTransition { -not $native::IsWindowVisible($prompt) } "Upgrade prompt did not close."
+            }
+
+            $notice = Wait-TestDialog $manager.Id $Ids.IDC_NOTE_MESSAGE
+            $suffix = if ($result -like "BACKUP_*") { "`n`n$backup" } else { "" }
+            $expected = @($strings | ForEach-Object { $_["IDS_UPGRADE_$result"] + $suffix })
+            $actual = (Get-EditText (Get-ChildById $notice $Ids.IDC_NOTE_MESSAGE)).Replace([string][char]13, "")
+            Assert-True ($expected -ccontains $actual) "Unexpected upgrade response for $result."
+            Request-EditorClose $notice
+            Assert-UiTransition { $native::IsWindowEnabled($frame) } "Upgrade result did not return to the editor."
+            if ($blocker) {
+                Assert-True ((Get-FileHash -LiteralPath $target).Hash -eq $oldHash -and
+                    [IO.File]::ReadAllText($blocker) -ceq $runId -and [IO.Directory]::GetFiles($directory).Length -eq 2) "Upgrade touched protected files during $result."
+                [IO.File]::Delete($blocker)
+            } else {
+                Assert-True ([Diagnostics.FileVersionInfo]::GetVersionInfo($target).FileVersionRaw -eq $version -and
+                    $native::SamePayload($SourceExe, $target)) "Upgrade did not preserve the exact ciphertext in the new version."
+                if ($result -eq "BACKUP_SAVED") {
+                    Assert-True ((Get-FileHash -LiteralPath $backup).Hash -eq $oldHash) "Retained backup differs from the original EXE."
+                    [IO.File]::Delete($backup)
+                } else {
+                    Assert-True (-not [IO.File]::Exists($backup)) "Default upgrade left a backup."
+                }
+                # Only launch the verified current version, never the older input.
+                $trial = Start-Process -FilePath $target -PassThru -NoNewWindow
+                $unlock = Wait-TestDialog $trial.Id $Ids.IDC_PASSWORD1
+                Assert-True ((Get-EditText (Get-ChildById $unlock $Ids.IDC_INFOTEXT)) -ceq $ru.IDS_ENTER_PASSWORD) "Upgrade lost the saved language."
+                [void](Enter-PasswordDialog $trial.Id $Password)
+                $window = Wait-MainWindow $trial
+                Assert-True ($null -ne $window -and $window -ne [IntPtr]::Zero) "Upgraded note did not open."
+                [void](Resolve-EditorHandleByExpectedText $window $Text)
+                Request-EditorClose $window
+                Assert-True ($trial.WaitForExit(5000)) "Upgraded note did not close."
+            }
+            [IO.File]::Delete($target)
+            Assert-True ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) "Upgrade left temporary files after $result."
+        }
+        Add-StepResult "note-upgrade" "passed" "Previous-version fixtures upgraded with unchanged ciphertext, password, language and text. Checked both backup choices, wrong password and existing draft or backup."
+    }
+    finally {
+        Stop-ProcessSafe $trial
+        Stop-ProcessSafe $manager
+        foreach ($file in @($target, $draft, $backup)) { [IO.File]::Delete($file) }
+        if ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) { [IO.Directory]::Delete($directory) }
+    }
+}
+
 function Test-CrashRecovery {
     param([string]$SourceExe, [string]$Password, [string]$SavedText, [string]$Markdown)
 
@@ -881,6 +1063,7 @@ function Test-CrashRecovery {
                 $trial = Start-Process -FilePath $exe -PassThru -NoNewWindow
                 [void](Enter-PasswordDialog $trial.Id $Password)
                 $prompt = Wait-TestDialog $trial.Id $Ids.IDYES
+                Assert-True ((Get-InputState $prompt).Focus -eq (Get-ChildById $prompt $Ids.IDCANCEL)) "Recovery must default to Cancel."
                 foreach ($id in @($Ids.IDYES, $Ids.IDNO, $Ids.IDCANCEL)) {
                     Assert-True ((Get-ChildById $prompt $id) -ne [IntPtr]::Zero) "Missing recovery action $id."
                 }
@@ -1160,6 +1343,25 @@ function Test-PasswordDialogTheme {
         Add-StepResult "palette-interaction-$suffix" "passed" "Arrow and page navigation, empty state, cancelled press, Enter on Cancel and Escape."
         Test-PasswordInteraction $themeProcess.Id $themeHwnd $themeEditor
         Add-StepResult "password-interaction-$suffix" "passed" "Tab, Space, Enter, independent masking on held Enter, cancelled presses and Escape preserved the note."
+        Request-EditorClose $themeHwnd
+        $notice = Wait-TestDialog $themeProcess.Id $Ids.IDC_NOTE_MESSAGE
+        $cancel = Get-ChildById $notice $Ids.IDCANCEL
+        Test-ButtonGesture $cancel "Save prompt cancel"
+        # PrintWindow can return a black client area during the DWM opening animation.
+        # Check the first painted frame, including in dark mode, which must not pass on black.
+        $background = Wait-Until -PollMs 40 -Condition {
+            Save-WindowShot $notice "$prefix-save.png"
+            $shot = [Drawing.Bitmap]::new("$prefix-save.png")
+            try {
+                $sample = $shot.GetPixel(($shot.Width - (Get-DpiScaledPx $notice 12)), [int]($shot.Height / 2))
+                if ($sample.R -or $sample.G -or $sample.B) { return $sample }
+            } finally { $shot.Dispose() }
+        }
+        Assert-True ($null -ne $background) "Save prompt did not paint."
+        Assert-True (($background.GetBrightness() -lt 0.5) -eq ($ThemeName -eq "Dark")) "Wrong save prompt theme."
+        Post-Command $notice $Ids.IDCANCEL
+        Assert-UiTransition { [LockNote2FunctionalSmokeNative]::IsWindowEnabled($themeHwnd) } "Cancel did not return to the editor."
+        Add-StepResult "save-prompt-$suffix" "passed" "Verified prompt background, cancelled drag and return to editor."
         Post-Command -Hwnd $themeHwnd -CommandId $Ids.ID_FILE_SAVE
         [void](Enter-PasswordDialog -ProcessId $themeProcess.Id -Password "LockNote2ThemeSmoke!" -DualInput -ScreenshotPath $ScreenshotPath)
         Add-StepResult -Name ("password-dialog-{0}" -f $ThemeName.ToLowerInvariant()) -Status "passed" -Details "Password dialog uses an icon reveal button and renders in $ThemeName theme."
@@ -1224,6 +1426,11 @@ try {
     Send-Command $mainHwnd $Ids.ID_MARKDOWN_BOLD
     $range = Get-SelectionRange $editor
     Assert-True ($range[0] -eq $start -and $range[1] -eq $end) "Formatting changed the Unicode selection."
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_STRIKE
+    Assert-True ((Get-EditText $editor) -ceq $markdown.Replace($word, "~~$word~~")) "Strike changed adjacent bold markers."
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_STRIKE
+    $range = Get-SelectionRange $editor
+    Assert-True ($range[0] -eq $start -and $range[1] -eq $end) "Strike lost the accented selection after emoji."
     Assert-True ([string]::Equals((Get-EditText $editor), $markdown)) "Live formatting altered Markdown source."
 
     # Move off the formatted heading and emphasis so the screenshot captures live styling.
@@ -1262,6 +1469,45 @@ try {
     Send-Command $mainHwnd $Ids.ID_EDIT_UNDO
     Assert-True ([string]::Equals((Get-EditText $editor), $markdown)) "Undo failed to restore the Markdown source."
     Add-StepResult "live-edit-undo" "passed" "Typed in formatted text and undid the edit without losing punctuation."
+    Send-Command $mainHwnd $Ids.ID_NOTE_REDO
+    Assert-True ((Get-EditText $editor) -ceq $markdown.Replace('École', 'Éxcole')) "Redo lost the formatted edit."
+    Send-Command $mainHwnd $Ids.ID_EDIT_UNDO
+    $firstLine = '# ' + ('word ' * 180)
+    $longNote = $firstLine + [Environment]::NewLine + '**Second**' + [Environment]::NewLine
+    Set-EditorContent $editor $longNote
+    $wrapped = Get-ControlState $editor 0x00BA # EM_GETLINECOUNT counts display lines.
+    Send-Command $mainHwnd $Ids.ID_NOTE_WRAP
+    Assert-True ($wrapped -gt 3 -and (Get-ControlState $editor 0x00BA) -eq 3) "Word wrap did not disable."
+    Send-Command $mainHwnd $Ids.ID_NOTE_WRAP
+    # Several increments make the reflow observable even when a whole word still fits at 110%.
+    1..4 | ForEach-Object { Send-Command $mainHwnd $Ids.ID_NOTE_ZOOM_IN }
+    Assert-True ((Get-ControlState $editor 0x00BA) -gt $wrapped) "Zoom did not enlarge the editor."
+    Send-Command $mainHwnd $Ids.ID_NOTE_ZOOM_RESET
+    Assert-True ((Get-ControlState $editor 0x00BA) -eq $wrapped) "Reset zoom did not restore the layout."
+    Post-Command $mainHwnd $Ids.ID_NOTE_GOTO
+    $goto = Wait-TestDialog $process.Id $Ids.IDC_GOTO_LINE
+    $lineInput = Get-ChildById $goto $Ids.IDC_GOTO_LINE
+    Set-WindowTextValue $lineInput "4"
+    Post-Command $goto $Ids.IDOK
+    Assert-True ([LockNote2FunctionalSmokeNative]::IsWindowVisible($goto) -and
+        (Get-EditText (Get-ChildById $goto $Ids.IDC_GOTO_ERROR))) "Go to accepted a display line."
+    Set-WindowTextValue $lineInput "2"
+    Post-Command $goto $Ids.IDOK
+    Assert-UiTransition {
+        (Get-SelectionRange $editor)[0] -eq ($firstLine.Length + 1) -and (Get-EditText $statusBar).EndsWith("2, 1")
+    } "Go to and the status bar disagree on wrapped lines."
+    Assert-True ((Get-EditText $editor) -ceq $longNote) "Navigation or view changes altered the note."
+    Send-Command $mainHwnd $Ids.ID_NOTE_DATE
+    $dated = Get-EditText $editor
+    Assert-True ($dated.Length -gt $longNote.Length -and $dated.Contains('**Second**')) "Time/date did not insert at the caret."
+    Send-Command $mainHwnd $Ids.ID_EDIT_UNDO
+    Assert-True ((Get-EditText $editor) -ceq $longNote) "Undo did not remove only the timestamp."
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x0102, [IntPtr]([int][char]'x'), [IntPtr]1)
+    $branch = Get-EditText $editor
+    Send-Command $mainHwnd $Ids.ID_NOTE_REDO
+    Assert-True ($branch -cne $longNote -and (Get-EditText $editor) -ceq $branch) "New typing did not clear redo."
+    Set-EditorContent $editor $markdown
+    Add-StepResult "note-navigation" "passed" "Redo, date insertion, wrap, zoom and logical line navigation."
 
     Send-Command $mainHwnd $Ids.ID_EDIT_FIND
     $queryEdit = Get-ChildById $mainHwnd $Ids.FindPanelFindEdit
@@ -1409,6 +1655,8 @@ try {
         try {
             Copy-Item -LiteralPath $resolvedExePath -Destination $roundtripExePath -Force
             $initialWriteTime = (Get-Item -LiteralPath $roundtripExePath).LastWriteTimeUtc
+            $labels = (& "$PSScriptRoot\check-resource-text.ps1" -PassThru).Blocks
+            $ru = $labels["LANG_RUSSIAN, SUBLANG_DEFAULT"]
             $roundtripPassword = "LockNote2Smoke!"
             $roundtripText = "# Заметка é $runId`r`n`r`n**abc** A0O1lI ☑"
 
@@ -1433,10 +1681,11 @@ try {
             Assert-True ($changed -and -not $saveProcess.HasExited) "Save did not update the EXE while the editor was open."
             $saveProcess.Kill()
             Assert-True ($saveProcess.WaitForExit(4000)) "Saved editor did not exit after termination."
+            Test-NoteUpgrade $editorCopy $roundtripExePath $roundtripPassword $roundtripText
             $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             $unlock = Wait-TestDialog $openProcess.Id $Ids.IDC_PASSWORD1
-            Assert-True ((Get-EditText (Get-ChildById $unlock $Ids.IDC_INFOTEXT)) -ceq "Открыть заметку" -and
-                (Get-WindowTextValue (Get-ChildById $unlock $Ids.IDOK)) -ceq "Открыть") "Unlock did not use the saved language or action."
+            Assert-True ((Get-EditText (Get-ChildById $unlock $Ids.IDC_INFOTEXT)) -ceq $ru.IDS_ENTER_PASSWORD -and
+                (Get-WindowTextValue (Get-ChildById $unlock $Ids.IDOK)) -ceq $ru.IDS_PASSWORD_OPEN_ACTION) "Unlock did not use the saved language or action."
             Save-WindowShot $unlock (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-unlock.png")
             Add-StepResult "unlock-language" "passed" "First prompt uses the note language before the editor opens."
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
@@ -1503,12 +1752,7 @@ try {
             $modernPath = Join-Path $resolvedOutputDir "Заметка $runId.ln2"
             $exeHash = (Get-FileHash $roundtripExePath).Hash
             Post-Command $openHwnd 0xE104
-            $copyDialog = Wait-TestDialog $openProcess.Id 1
-            $fileName = Get-ChildById $copyDialog 1148
-            if ($fileName -eq [IntPtr]::Zero) { $fileName = Get-ChildById $copyDialog 1152 }
-            Assert-True ($fileName -ne [IntPtr]::Zero) "File name control missing."
-            Set-WindowTextValue $fileName $modernPath
-            Post-Command $copyDialog 1
+            Submit-NoteFile $openProcess.Id $modernPath
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword -DualInput)
             Assert-True ((Wait-Until -Condition {Test-Path -LiteralPath $modernPath}) -eq $true) "Missing .ln2 copy."
             Request-EditorClose $openHwnd

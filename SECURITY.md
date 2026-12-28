@@ -10,6 +10,14 @@ LockNote encrypts the saved text locally. The EXE still exposes its name, size, 
 
 An EXE is a program. Only run copies you trust. A valid password cannot establish that the program itself is safe. For this release the publisher supplies SHA-256 checksums of the unsigned distribution ZIPs. A matching hash helps detect download errors. A checksum downloaded alongside a file does not establish the publisher's identity.
 
+## Updating an EXE note
+
+Use a blank copy of 2.3.1 from a trusted source. [Update another EXE note](README.md#update-an-exe-note) reads the old EXE as data without running it. The editor checks the password and copies the original encrypted text into the new EXE. The version check only identifies compatible files.
+
+An open note, an existing `.exe.bak` or a pending recovery draft blocks the update. A wrong password stops the update before replacement. The original moves to `.exe.bak` before the new file takes its place. If that second rename fails, LockNote tries to restore the original name. By default, it deletes the backup only after checking the new version and encrypted text. **Keep a backup (.bak)** retains the old EXE and its password.
+
+An interruption, verification error or failed cleanup can leave the backup on disk. Keep both files if present. If the EXE is missing, copy the backup to an unused `.exe` filename. Only open a trusted copy.
+
 ## While working
 
 - Decrypted text and editing history live in process memory. Clipboard history, screen capture, crash dumps and paging can retain copies. Close the window and lock Windows before leaving your device.

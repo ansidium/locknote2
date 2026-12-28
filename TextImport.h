@@ -4,8 +4,8 @@
 // Existing files (including a LockNote with the same base name) stay intact.
 inline void ImportTextFiles(HWND owner, const std::vector<std::wstring>& paths, bool dark)
 {
-	if (paths.empty() || Utils::MessageBox(owner, WSTR(IDS_ASK_CONVERT_FILES),
-		MB_YESNO | MB_ICONQUESTION) != IDYES)
+	if (paths.empty() || Utils::ShowNoteMessage(owner, WSTR(IDS_ASK_CONVERT_FILES),
+		MB_YESNO | MB_ICONQUESTION, dark) != IDYES)
 		return;
 
 	int converted = 0;
@@ -19,13 +19,13 @@ inline void ImportTextFiles(HWND owner, const std::vector<std::wstring>& paths, 
 			const auto pos = message.find(L"%s");
 			if (pos != std::wstring::npos)
 				message.replace(pos, 2, path);
-			Utils::MessageBox(owner, message, MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(owner, message, MB_OK | MB_ICONERROR, dark);
 			continue;
 		}
 		std::string text;
 		if (!Utils::LoadTextFromFile(filename, text))
 		{
-			Utils::MessageBox(owner, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(owner, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, dark);
 			continue;
 		}
 		if (password.empty())
@@ -38,13 +38,13 @@ inline void ImportTextFiles(HWND owner, const std::vector<std::wstring>& paths, 
 		if (Utils::SaveTextToFile(output, text, password, owner, nullptr, dark))
 			++converted;
 		else
-			Utils::MessageBox(owner, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(owner, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, dark);
 	}
 	CryptoPP::SecureWipeBuffer(password.data(), password.size());
 	if (converted)
 	{
 		std::array<wchar_t, 256> message{};
 		swprintf_s(message.data(), message.size(), WSTR(IDS_CONVERT_DONE).c_str(), converted);
-		Utils::MessageBox(owner, message.data(), MB_OK | MB_ICONINFORMATION);
+		Utils::ShowNoteMessage(owner, message.data(), MB_OK | MB_ICONINFORMATION, dark);
 	}
 }

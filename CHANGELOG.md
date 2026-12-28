@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.1 - 2026-12-29
+
+- Update a closed EXE note from 2.2.0 or 2.3.0 via **File → Update another EXE note…** in a blank copy of 2.3.1. The note keeps its password. Choose **Keep a backup (.bak)** to retain the original after verification.
+- Toggle strikethrough with Ctrl+Shift+X.
+- Redo with Ctrl+Y or Ctrl+Shift+Z, jump to a line with Ctrl+G and insert local time and date with F5.
+- Adjust zoom and word wrap in **View** for the current window. Line numbers follow actual line breaks at any zoom.
+- Editor messages now follow the light or dark theme.
+
 ## 2.3.0 - 2026-12-29
 
 - Edit Markdown directly in the note. Move the caret to a line to reveal its markup. Ctrl+B and Ctrl+I still work.

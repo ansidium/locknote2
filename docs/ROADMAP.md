@@ -3,8 +3,9 @@
 ## What to test before each release
 
 - Block a save and verify that the previous file still opens and the unsaved text stays editable. Interrupt a draft write and check both the original and the last completed draft.
-- Check keyboard navigation, language resources and the packaged executables on x86 and x64.
-- Verify that revealing and hiding Markdown leaves the saved source intact.
+- Update test notes from 2.2.0 and 2.3.0 with and without a retained backup. Test a wrong password, a pending draft, an existing `.exe.bak` and an interruption between renames. Verify that the original remains recoverable.
+- Check keyboard navigation, translations and message dialogs in both themes on packaged x86 and x64 builds.
+- Check undo and redo across Markdown edits. Verify that zoom and word wrap leave line numbers and saved text unchanged.
 
 ## Next priorities
 

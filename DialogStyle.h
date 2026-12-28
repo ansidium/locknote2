@@ -19,6 +19,7 @@ struct DialogStyle
 	CBrush background, field;
 	CFont body, heading, action;
 	bool highContrast{};
+	UINT primaryButton{ IDOK };
 
 	int Px(int dip) const { return ::MulDiv(dip, dpi, 96); }
 
@@ -112,12 +113,12 @@ struct DialogStyle
 		return extent;
 	}
 
-	static int TextHeight(HWND dialog, HFONT font, const std::wstring& text, int width)
+	static int TextHeight(HWND dialog, HFONT font, const std::wstring& text, int width, UINT flags = 0)
 	{
 		CClientDC dc(dialog);
 		const auto previous = dc.SelectFont(font);
 		RECT rc{ 0, 0, width, 0 };
-		::DrawTextW(dc, text.c_str(), -1, &rc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+		::DrawTextW(dc, text.c_str(), -1, &rc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX | flags);
 		dc.SelectFont(previous);
 		return static_cast<int>(rc.bottom);
 	}
@@ -306,7 +307,7 @@ struct DialogStyle
 		const bool disabled = (item.itemState & ODS_DISABLED) || !::IsWindowEnabled(item.hwndItem);
 		const bool active = ::GetActiveWindow() == ::GetAncestor(item.hwndItem, GA_ROOT);
 		const bool focused = active && !disabled && (item.itemState & ODS_FOCUS) && !(item.itemState & ODS_NOFOCUSRECT);
-		const bool primary = item.CtlID == IDOK && !disabled;
+		const bool primary = item.CtlID == primaryButton && !disabled;
 		POINT cursor{};
 		const HWND captured = ::GetCapture();
 		const bool hot = active && !disabled && (!captured || captured == item.hwndItem) &&

@@ -19,6 +19,7 @@
 
 #include <string>
 #include <sstream>
+#include <iterator>
 #include <list>
 #include <iostream>
 #include <algorithm>
@@ -32,6 +33,7 @@
 #include "DialogStyle.h"
 #include "TextImport.h"
 #include "LiveMarkdown.h"
+#include "NoteNavigation.h"
 #include "DraftWriter.h"
 
 inline constexpr const char* DEFAULT_FONT_NAME = NAME_FONT_CONSOLAS;
@@ -84,33 +86,72 @@ public:
 		int m_nStartChar{};
 		int m_nEndChar{};
 		std::string m_strText;
+
+		UndoBuffer() = default;
+		UndoBuffer(const UndoBuffer&) = delete;
+		UndoBuffer& operator=(const UndoBuffer&) = delete;
+		~UndoBuffer() { CryptoPP::SecureWipeBuffer(m_strText.data(), m_strText.size()); }
+
+		void Swap(UndoBuffer& other) noexcept
+		{
+			std::swap(m_nStartChar, other.m_nStartChar);
+			std::swap(m_nEndChar, other.m_nEndChar);
+			m_strText.swap(other.m_strText);
+		}
 	};
 
-	// One snapshot per typing burst. Keep at most one large document in
-	// addition to the history budget, rather than a copy on each keystroke.
+	// Both directions share one budget. Keep one step even for an oversized
+	// document, preferring undo if there isn't room for both directions.
 	static constexpr size_t kUndoByteBudget = 8 * 1024 * 1024;
 	static constexpr size_t kUndoEntryLimit = 100;
 	static constexpr UINT_PTR kUndoTimer = 0xE930;
 	static constexpr UINT kTypingPauseMs = 500;
-	std::list<UndoBuffer> m_listUndo;
-	size_t m_undoBytes{};
+	using History = std::list<UndoBuffer>;
+	History m_undo, m_redo;
+	size_t m_historyBytes{};
 	bool m_typing{};
+
+	void TrimHistoryAfterAdding(size_t bytes)
+	{
+		m_historyBytes += bytes;
+		while (m_undo.size() + m_redo.size() > 1 &&
+			(m_historyBytes > kUndoByteBudget || m_undo.size() + m_redo.size() > kUndoEntryLimit))
+		{
+			auto& trim = m_redo.empty() ? m_undo : m_redo;
+			m_historyBytes -= trim.front().m_strText.size();
+			trim.pop_front();
+		}
+	}
 
 	void FinishTyping()
 	{
-		if (!m_typing)
-		{
-			return;
-		}
+		m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
+		if (!m_typing) return;
 		::KillTimer(m_hWnd, kUndoTimer);
 		m_typing = false;
 		m_currentBuffer.m_strText = GetText();
-		m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
+		if (!m_undo.empty() && m_undo.back().m_strText == m_currentBuffer.m_strText)
+		{
+			m_historyBytes -= m_undo.back().m_strText.size();
+			m_undo.pop_back();
+		}
 		m_view.SetModify(m_currentBuffer.m_strText != m_text);
 		if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
 		UpdateStatusBar();
 	}
 
+	// EN_CHANGE arrives after RichEdit has replaced the selection. Capture it
+	// before the first keystroke, without reading the whole document per key.
+	void BeforeHistoryEdit(UINT message, WPARAM key)
+	{
+		if (m_ignoreEditNotifications || m_composing) return;
+		if (message == WM_CUT || message == WM_PASTE || message == WM_CLEAR || message == EM_REPLACESEL ||
+			message == WM_SETTEXT || message == EM_SETSEL || message == WM_IME_STARTCOMPOSITION ||
+			message == WM_LBUTTONDOWN || (message == WM_KEYDOWN && key >= VK_PRIOR && key <= VK_DOWN))
+			FinishTyping();
+		else if (!m_typing && (message == WM_CHAR || (message == WM_KEYDOWN && (key == VK_DELETE || key == VK_BACK))))
+			m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
+	}
 
 	CEdit m_view;
 	LockNote::LiveMarkdown m_markdown;
@@ -128,6 +169,7 @@ public:
 	std::string m_password;
 	std::wstring m_modulePath;
 	std::optional<Utils::FileVersion> m_moduleVersion;
+	bool m_cleanTemplate{};
 	std::wstring m_documentPath;
 	std::string m_documentSnapshot;
 	LockNote::DraftWriter m_draft;
@@ -165,9 +207,10 @@ public:
 	bool m_bTraitsChanged{ false };
 	bool m_ignoreEditNotifications{ false };
 	bool m_isDarkThemeApplied{ false };
-	bool m_isStatusBarVisible{ true };
 	bool m_isWordWrapEnabled{ true };
-	bool m_isFormattingEnabled{ false };
+	static constexpr int kZoomStep = 10;
+	int m_noteZoom{ 100 };
+	int m_zoomWheelDelta{};
 	int m_editorBaseMarginPx{ 20 };
 	static constexpr int kStatusBarParts = 2;
 	bool m_showEditorHint{ false };
@@ -177,8 +220,6 @@ public:
 	static constexpr int kEditorBottomOverflowEpsilonPx = 1;
 	static constexpr int kTopMenuOverflowMarker = -1;
 	static constexpr UINT kTopMenuOverflowCommandBase = 0xE900;
-	static constexpr UINT kMenuCmdFindPreviousPlaceholder = 0xE910;
-	static constexpr UINT kMenuCmdReplacePlaceholder = 0xE911;
 	static constexpr UINT kFindPanelToggleButtonId = 0xE920;
 	static constexpr UINT kFindPanelFindEditId = 0xE921;
 	static constexpr UINT kFindPanelFindNextButtonId = 0xE922;
@@ -284,7 +325,12 @@ public:
 	{
 	}
 
-	virtual ~CMainFrame() = default;
+	virtual ~CMainFrame()
+	{
+		CryptoPP::SecureWipeBuffer(m_password.data(), m_password.size());
+		CryptoPP::SecureWipeBuffer(m_text.data(), m_text.size());
+		if (m_restored) CryptoPP::SecureWipeBuffer(m_restored->data(), m_restored->size());
+	}
 
 	virtual BOOL PreTranslateMessage(MSG* pMsg)
 	{
@@ -452,6 +498,7 @@ public:
 		MESSAGE_HANDLER(WM_DROPFILES, OnDropFiles)
 		COMMAND_ID_HANDLER(ID_APP_EXIT, OnFileExit)
 		COMMAND_ID_HANDLER(ID_FILE_OPEN, OnFileOpen)
+		COMMAND_ID_HANDLER(ID_FILE_UPGRADE, OnFileUpgrade)
 		COMMAND_ID_HANDLER(ID_FILE_SAVE, OnFileSave)
 		COMMAND_ID_HANDLER(ID_FILE_CHANGEPASSWORD, OnFileChangePassword)
 		COMMAND_ID_HANDLER(ID_FILE_SAVE_AS, OnFileSaveAs)
@@ -461,6 +508,13 @@ public:
 		COMMAND_ID_HANDLER(ID_EDIT_CUT, OnEditCut)
 		COMMAND_ID_HANDLER(ID_EDIT_PASTE, OnEditPaste)
 		COMMAND_ID_HANDLER(ID_EDIT_UNDO, OnEditUndo)
+		COMMAND_ID_HANDLER(ID_NOTE_REDO, OnEditRedo)
+		COMMAND_ID_HANDLER(ID_NOTE_GOTO, OnNoteGoTo)
+		COMMAND_ID_HANDLER(ID_NOTE_DATE, OnNoteDate)
+		COMMAND_ID_HANDLER(ID_NOTE_WRAP, OnNoteWrap)
+		COMMAND_ID_HANDLER(ID_NOTE_ZOOM_IN, OnNoteZoom)
+		COMMAND_ID_HANDLER(ID_NOTE_ZOOM_OUT, OnNoteZoom)
+		COMMAND_ID_HANDLER(ID_NOTE_ZOOM_RESET, OnNoteZoom)
 		COMMAND_ID_HANDLER(ID_EDIT_FIND, OnEditFind)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDNEXT, OnEditFindNext)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDPREVIOUS, OnEditFindPrevious)
@@ -492,6 +546,7 @@ public:
 		NOTIFY_HANDLER(IDC_NOTE_EDITOR, EN_SELCHANGE, OnEditorSelection)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_BOLD, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_ITALIC, OnMarkdownEmphasis)
+		COMMAND_ID_HANDLER(ID_MARKDOWN_STRIKE, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_VIEW_COMMAND_PALETTE, OnViewCommandPalette)
 		COMMAND_ID_HANDLER(ID_THEME_SYSTEM, OnChangeTheme)
 		COMMAND_ID_HANDLER(ID_THEME_LIGHT, OnChangeTheme)
@@ -538,14 +593,81 @@ public:
 		return m_view.m_hWnd && ::GetFocus() == m_view.m_hWnd;
 	}
 
+	LRESULT OnNoteGoTo(WORD, WORD, HWND, BOOL&)
+	{
+		if (!m_view.m_hWnd || m_composing) return 0;
+		int first{}, last{};
+		m_view.GetSel(first, last);
+		LockNote::NotePosition position;
+		if (!LockNote::GetNotePosition(m_view, first, position))
+		{
+			::MessageBeep(MB_ICONWARNING);
+			return 0;
+		}
+		LockNote::GoToLineDialog dialog(position, m_isDarkThemeApplied);
+		if (dialog.DoModal(m_hWnd) != IDOK) return 0;
+
+		long offset{};
+		if (dialog.Line() > 1)
+		{
+			auto range = LockNote::NoteRange(m_view, 0);
+			if (!range || range->SetIndex(tomParagraph, dialog.Line(), tomMove) != S_OK ||
+				FAILED(range->GetStart(&offset)))
+			{
+				::MessageBeep(MB_ICONWARNING);
+				return 0;
+			}
+		}
+		m_view.SetFocus();
+		m_view.SetSel(offset, offset, TRUE);
+		RefreshMarkdown(false);
+		m_view.SendMessage(EM_SCROLLCARET);
+		return 0;
+	}
+
+	LRESULT OnNoteDate(WORD, WORD, HWND, BOOL&)
+	{
+		if (!CanFormatMarkdown() || m_composing) return 0;
+		const auto stamp = LockNote::LocalTimestamp();
+		if (stamp.empty()) return 0;
+		FinishTyping();
+		int first{}, last{};
+		m_view.GetSel(first, last);
+		const int length = LockNote::EditorLength(m_view);
+		if (first < 0 || last < first || last > length) return 0;
+		const auto limit = LockNote::Core::CryptoService::MaxSupportedPlaintextBytes();
+		bool fits = length - (last - first) + stamp.size() <= m_view.GetLimitText();
+		// Near the byte limit, account for the selected text and original line endings.
+		if (fits && m_currentBuffer.m_strText.size() + wstring_to_utf8(stamp).size() > limit)
+		{
+			const size_t size = length - (last - first) + stamp.size();
+			CryptoPP::SecBlock<wchar_t> text((std::max)(size, static_cast<size_t>(length)) + 1);
+			TEXTRANGEW all{ { 0, length }, text.data() };
+			if (::SendMessageW(m_view, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&all)) != length) return 0;
+			std::char_traits<wchar_t>::move(text.data() + first + stamp.size(), text.data() + last, length - last);
+			std::copy(stamp.begin(), stamp.end(), text.data() + first);
+			fits = LockNote::Text::LineEndings(m_text).fits({ text.data(), size }, limit);
+		}
+		if (!fits)
+		{
+			::MessageBeep(MB_ICONWARNING);
+			return 0;
+		}
+		m_view.ReplaceSel(stamp.c_str(), TRUE);
+		FinishTyping();
+		m_view.SendMessage(EM_SCROLLCARET);
+		return 0;
+	}
+
 	LRESULT OnMarkdownEmphasis(WORD, WORD command, HWND, BOOL&)
 	{
 		if (!CanFormatMarkdown()) return 0;
 
 		int first = 0, last = 0;
 		m_view.GetSel(first, last);
-		const int width = command == ID_MARKDOWN_BOLD ? 2 : 1;
-		// Read only through the closing markers. EDIT offsets are UTF-16 code units.
+		const wchar_t marker = command == ID_MARKDOWN_STRIKE ? L'~' : L'*';
+		const int width = command == ID_MARKDOWN_ITALIC ? 1 : 2;
+		// A range starting after blank paragraphs can shift in RichEdit. Read from offset zero. EDIT offsets are UTF-16 code units.
 		const int length = LockNote::EditorLength(m_view);
 		if (first < 0 || last < first || last > length) return 0;
 		const int end = last + (std::min)(length - last, 3);
@@ -559,7 +681,7 @@ public:
 
 		int pairs = 0;
 		while (pairs < 3 && first > pairs && last + pairs < end &&
-			text[first - pairs - 1] == L'*' && text[last + pairs] == L'*')
+			text[first - pairs - 1] == marker && text[last + pairs] == marker)
 		{
 			++pairs;
 		}
@@ -576,14 +698,13 @@ public:
 
 		const int padding = remove ? 0 : width;
 		auto* replacement = text + first - padding;
-		std::fill_n(replacement, padding, L'*');
-		std::fill_n(text + last, padding, L'*');
+		std::fill_n(replacement, padding, marker);
+		std::fill_n(text + last, padding, marker);
 		text[last + padding] = L'\0';
 
-		m_currentBuffer.m_nStartChar = first;
-		m_currentBuffer.m_nEndChar = last;
+		// FinishTyping saved the selection before expanding it over the markers.
 		if (remove) m_view.SetSel(first - width, last + width);
-		m_view.ReplaceSel(replacement, TRUE);
+		LockNote::LoadEditorText(m_view, replacement, true);
 		const int shift = remove ? -width : width;
 		m_view.SetSel(first + shift, last + shift);
 		FinishTyping();
@@ -775,155 +896,54 @@ public:
 		return GetUiString(IDS_REPLACE_INPUT_TOOLTIP, L"Replacement text");
 	}
 
-	bool IsStatusBarVisible() const
-	{
-		return m_isStatusBarVisible;
-	}
-
-	void SetStatusBarVisible(const bool visible)
-	{
-		if (m_isStatusBarVisible == visible)
-		{
-			return;
-		}
-		m_isStatusBarVisible = visible;
-		m_bTraitsChanged = true;
-		LayoutMainControls();
-		UpdateStatusBar();
-		if (m_hWndStatusBar)
-		{
-			::InvalidateRect(m_hWndStatusBar, nullptr, FALSE);
-		}
-		Invalidate(FALSE);
-	}
-
 	bool IsWordWrapEnabled() const
 	{
 		return m_isWordWrapEnabled;
 	}
 
-	void SetWordWrapEnabled(const bool enabled)
+	// These are view settings for this window. Leave Markdown font sizes and note metadata alone.
+	void SetWordWrapEnabled(bool enabled)
 	{
-		if (!m_view.m_hWnd)
-		{
-			m_isWordWrapEnabled = enabled;
-			return;
-		}
-
-		if (m_isWordWrapEnabled != enabled) m_bTraitsChanged = true;
-		::SendMessageW(m_view, EM_SETTARGETDEVICE, 0, enabled ? 0 : 1);
+		if (!m_view.m_hWnd || m_isWordWrapEnabled == enabled) return;
+		if (!::SendMessageW(m_view, EM_SETTARGETDEVICE, 0, enabled ? 0 : 1)) return;
 		m_isWordWrapEnabled = enabled;
+		::SendMessageW(m_view, EM_SHOWSCROLLBAR, SB_HORZ, !enabled);
+		if (enabled)
+		{
+			POINT scroll{};
+			::SendMessageW(m_view, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scroll));
+			if (scroll.x)
+			{
+				scroll.x = 0;
+				::SendMessageW(m_view, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scroll));
+			}
+		}
 		UpdateStatusBar();
-		m_view.Invalidate();
+		m_view.Invalidate(FALSE);
 	}
 
-	bool IsFormattingEnabled() const
+	LRESULT OnNoteWrap(WORD, WORD, HWND, BOOL&)
 	{
-		return m_isFormattingEnabled;
+		SetWordWrapEnabled(!IsWordWrapEnabled());
+		return 0;
 	}
 
-	void SetFormattingEnabled(const bool enabled)
+	void SetNoteZoom(int percent)
 	{
-		m_isFormattingEnabled = enabled;
+		percent = std::clamp(percent, 50, 300);
+		if (!m_view.m_hWnd || percent == m_noteZoom) return;
+		if (::SendMessageW(m_view, EM_SETZOOM, percent, 100))
+		{
+			m_noteZoom = percent;
+			UpdateStatusBar();
+		}
 	}
 
-	void ApplyThemeSetting(const ThemeMode mode)
+	LRESULT OnNoteZoom(WORD, WORD id, HWND, BOOL&)
 	{
-		const UINT commandId = mode == ThemeMode::Dark
-			? ID_THEME_DARK
-			: (mode == ThemeMode::Light ? ID_THEME_LIGHT : ID_THEME_SYSTEM);
-		BOOL bHandled = FALSE;
-		OnChangeTheme(0, static_cast<WORD>(commandId), nullptr, bHandled);
-	}
-
-	void ApplyFontFaceByName(const std::string& fontName)
-	{
-		UINT commandId = ID_FONT_CONSOLAS;
-		if (fontName == NAME_FONT_ARIAL)
-		{
-			commandId = ID_FONT_ARIAL;
-		}
-		else if (fontName == NAME_FONT_COURIER_NEW)
-		{
-			commandId = ID_FONT_COURIER_NEW;
-		}
-		else if (fontName == NAME_FONT_LUCIDA_CONSOLE)
-		{
-			commandId = ID_FONT_LUCIDA_CONSOLE;
-		}
-		else if (fontName == NAME_FONT_TAHOMA)
-		{
-			commandId = ID_FONT_TAHOMA;
-		}
-		else if (fontName == NAME_FONT_VERDANA)
-		{
-			commandId = ID_FONT_VERDANA;
-		}
-		else if (fontName == NAME_FONT_CASCADIA_CODE)
-		{
-			commandId = ID_FONT_CASCADIA_CODE;
-		}
-
-		BOOL bHandled = FALSE;
-		OnViewFontTypeFace(0, static_cast<WORD>(commandId), nullptr, bHandled);
-	}
-
-	void ApplyFontSizeValue(const int fontSize)
-	{
-		UINT commandId = ID_VIEW_FONTSIZE_10;
-		switch (fontSize)
-		{
-		case 9:
-			commandId = ID_VIEW_FONTSIZE_9;
-			break;
-		case 12:
-			commandId = ID_VIEW_FONTSIZE_12;
-			break;
-		case 14:
-			commandId = ID_VIEW_FONTSIZE_14;
-			break;
-		case 10:
-		default:
-			commandId = ID_VIEW_FONTSIZE_10;
-			break;
-		}
-
-		BOOL bHandled = FALSE;
-		OnViewFontSize(0, static_cast<WORD>(commandId), nullptr, bHandled);
-	}
-
-	void ApplyLanguageById(const WORD langId)
-	{
-		BOOL bHandled = FALSE;
-		OnChangeLanguage(0, langId, nullptr, bHandled);
-	}
-
-	std::wstring GetLanguageDisplayName() const
-	{
-		switch (static_cast<WORD>(m_nLanguage))
-		{
-		case LANG_RUSSIAN:
-			return L"\u0420\u0443\u0441\u0441\u043a\u0438\u0439";
-		case LANG_GERMAN:
-			return L"Deutsch";
-		case LANG_FRENCH:
-			return L"Fran\u00E7ais";
-		case LANG_SPANISH:
-			return L"Espa\u00F1ol";
-		case LANG_ITALIAN:
-			return L"Italiano";
-		case LANG_PORTUGUESE:
-			return L"Portugu\u00EAs";
-		case LANG_DUTCH:
-			return L"Nederlands";
-		case LANG_SWEDISH:
-			return L"Svenska";
-		case LANG_POLISH:
-			return L"Polski";
-		case LANG_ENGLISH:
-		default:
-			return L"English";
-		}
+		m_zoomWheelDelta = 0;
+		SetNoteZoom(id == ID_NOTE_ZOOM_RESET ? 100 : m_noteZoom + (id == ID_NOTE_ZOOM_IN ? kZoomStep : -kZoomStep));
+		return 0;
 	}
 
 	bool IsHighContrastEnabled() const
@@ -1218,6 +1238,18 @@ public:
 		{
 			if (self && hWnd == self->m_view.m_hWnd)
 			{
+				if (uMsg == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM(wParam) & MK_CONTROL))
+				{
+					// Precision wheels can send a fraction of one notch.
+					self->m_zoomWheelDelta += GET_WHEEL_DELTA_WPARAM(wParam);
+					const int steps = self->m_zoomWheelDelta / WHEEL_DELTA;
+					self->m_zoomWheelDelta %= WHEEL_DELTA;
+					if (steps) self->SetNoteZoom(self->m_noteZoom + steps * kZoomStep);
+					return 0;
+				}
+				if (uMsg == WM_KILLFOCUS || (uMsg == WM_KEYUP && wParam == VK_CONTROL))
+					self->m_zoomWheelDelta = 0;
+				self->BeforeHistoryEdit(uMsg, wParam);
 				if (uMsg == WM_IME_STARTCOMPOSITION) self->m_composing = true;
 				if (uMsg == WM_IME_ENDCOMPOSITION)
 				{
@@ -3428,43 +3460,32 @@ public:
 		int statusHeight = 0;
 		if (m_hWndStatusBar)
 		{
-			const bool isVisible = ::IsWindowVisible(m_hWndStatusBar) != FALSE;
-			if (m_isStatusBarVisible && !isVisible)
-			{
-				::ShowWindow(m_hWndStatusBar, SW_SHOWNOACTIVATE);
-			}
-			else if (!m_isStatusBarVisible && isVisible)
-			{
-				::ShowWindow(m_hWndStatusBar, SW_HIDE);
-			}
-			if (m_isStatusBarVisible)
-			{
-				::SendMessage(m_hWndStatusBar, WM_SIZE, 0, 0);
-				RECT rcStatus{};
-				::GetWindowRect(m_hWndStatusBar, &rcStatus);
-				::MapWindowPoints(nullptr, m_hWnd, reinterpret_cast<LPPOINT>(&rcStatus), 2);
-				statusHeight = rcStatus.bottom - rcStatus.top;
+			if (!::IsWindowVisible(m_hWndStatusBar)) ::ShowWindow(m_hWndStatusBar, SW_SHOWNOACTIVATE);
+			::SendMessage(m_hWndStatusBar, WM_SIZE, 0, 0);
+			RECT rcStatus{};
+			::GetWindowRect(m_hWndStatusBar, &rcStatus);
+			::MapWindowPoints(nullptr, m_hWnd, reinterpret_cast<LPPOINT>(&rcStatus), 2);
+			statusHeight = rcStatus.bottom - rcStatus.top;
 
-				const int statusLeft = 0;
-				const int statusWidth = (std::max)(0, clientWidth);
-				const int statusTop = (std::max)(0, clientHeight - statusHeight);
-				::SetWindowPos(
-					m_hWndStatusBar,
-					nullptr,
-					statusLeft,
-					statusTop,
-					statusWidth,
-					statusHeight,
-					SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+			const int statusLeft = 0;
+			const int statusWidth = (std::max)(0, clientWidth);
+			const int statusTop = (std::max)(0, clientHeight - statusHeight);
+			::SetWindowPos(
+				m_hWndStatusBar,
+				nullptr,
+				statusLeft,
+				statusTop,
+				statusWidth,
+				statusHeight,
+				SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
-				RECT rcStatusClient{};
-				::GetClientRect(m_hWndStatusBar, &rcStatusClient);
-				if (rcStatusClient.right > 0)
-				{
-					const int profileWidth = (std::min)(clientWidth / 3, MulDiv(196, dpiX, 96));
-					int rightEdges[kStatusBarParts]{ clientWidth - profileWidth, -1 };
-					::SendMessageW(m_hWndStatusBar, SB_SETPARTS, kStatusBarParts, reinterpret_cast<LPARAM>(rightEdges));
-				}
+			RECT rcStatusClient{};
+			::GetClientRect(m_hWndStatusBar, &rcStatusClient);
+			if (rcStatusClient.right > 0)
+			{
+				const int profileWidth = (std::min)(clientWidth * 2 / 5, MulDiv(224, dpiX, 96));
+				int rightEdges[kStatusBarParts]{ clientWidth - profileWidth, -1 };
+				::SendMessageW(m_hWndStatusBar, SB_SETPARTS, kStatusBarParts, reinterpret_cast<LPARAM>(rightEdges));
 			}
 		}
 
@@ -3981,6 +4002,7 @@ public:
 	{
 		const std::wstring filePrefix = CleanCommandCaption(WSTR(IDS_MENU_FILE)) + L": ";
 		const std::wstring editPrefix = CleanCommandCaption(WSTR(IDS_MENU_EDIT)) + L": ";
+		const std::wstring viewPrefix = CleanCommandCaption(WSTR(IDS_MENU_VIEW)) + L": ";
 		const std::wstring themePrefix = GetThemeMenuCaption() + L": ";
 		const std::wstring encryptionPrefix = GetEncryptionMenuCaption() + L": ";
 		std::vector<CommandPaletteItem> items{
@@ -3998,12 +4020,23 @@ public:
 			{ ID_THEME_SYSTEM, themePrefix + GetThemeSystemCaption(), L"theme system" },
 			{ ID_THEME_LIGHT, themePrefix + GetThemeLightCaption(), L"theme light" },
 			{ ID_THEME_DARK, themePrefix + GetThemeDarkCaption(), L"theme dark" },
+			{ ID_NOTE_GOTO, editPrefix + WSTR(IDS_NOTE_GOTO), L"go to line ctrl+g" },
+			{ ID_NOTE_DATE, editPrefix + WSTR(IDS_NOTE_DATE), L"time date f5" },
+			{ ID_NOTE_WRAP, viewPrefix + WSTR(IDS_NOTE_WRAP), L"word wrap" },
+			{ ID_NOTE_ZOOM_IN, viewPrefix + WSTR(IDS_NOTE_ZOOM_IN), L"zoom in ctrl++" },
+			{ ID_NOTE_ZOOM_OUT, viewPrefix + WSTR(IDS_NOTE_ZOOM_OUT), L"zoom out ctrl+-" },
+			{ ID_NOTE_ZOOM_RESET, viewPrefix + WSTR(IDS_NOTE_ZOOM_RESET), L"zoom reset ctrl+0" },
 			{ ID_APP_ABOUT, CleanCommandCaption(WSTR(ID_APP_ABOUT)), L"about help" }
 		};
+		if (CanUndoNote()) items.push_back({ ID_EDIT_UNDO, editPrefix + CleanCommandCaption(WSTR(IDS_MENUITEM_UNDO)), L"undo ctrl+z" });
+		if (CanRedoNote()) items.push_back({ ID_NOTE_REDO, editPrefix + WSTR(IDS_NOTE_REDO), L"redo ctrl+y" });
+		if (CanUpgradeNote())
+			items.push_back({ ID_FILE_UPGRADE, filePrefix + WSTR(IDS_UPGRADE_MENU), L"upgrade update exe" });
 		if (CanFormatMarkdown())
 		{
 			items.push_back({ ID_MARKDOWN_BOLD, editPrefix + L"**Aa**    Ctrl+B", L"markdown bold strong полужирный жирный" });
 			items.push_back({ ID_MARKDOWN_ITALIC, editPrefix + L"*Aa*    Ctrl+I", L"markdown italic emphasis курсив" });
+			items.push_back({ ID_MARKDOWN_STRIKE, editPrefix + L"~~Aa~~    Ctrl+Shift+X", L"markdown strikethrough зачеркнуть зачёркнутый" });
 		}
 		return items;
 	}
@@ -4373,7 +4406,7 @@ public:
 		}
 		if (wParam == kUndoTimer)
 		{
-			FinishTyping();
+			if (!m_composing) FinishTyping();
 			return 0;
 		}
 		bHandled = FALSE;
@@ -4579,15 +4612,6 @@ public:
 			::SendMessageW(m_hWndStatusBar, SB_SIMPLE, FALSE, 0);
 		}
 		NormalizeStatusBarStyles();
-		if (!m_isStatusBarVisible)
-		{
-			if (::IsWindowVisible(m_hWndStatusBar))
-			{
-				::ShowWindow(m_hWndStatusBar, SW_HIDE);
-			}
-			return;
-		}
-
 		const BOOL wasVisible = ::IsWindowVisible(m_hWndStatusBar);
 		const bool needsRefresh = forceRefresh || wasSimpleMode != FALSE || wasVisible == FALSE;
 		if (!needsRefresh)
@@ -4615,6 +4639,15 @@ public:
 	LRESULT OnEnterMenuLoop(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
 	{
 		m_isMenuPopupTracking = true;
+		if (const HMENU edit = ::GetSubMenu(GetMainMenuHandle(), 1))
+		{
+			::EnableMenuItem(edit, ID_EDIT_UNDO, MF_BYCOMMAND | (CanUndoNote() ? MF_ENABLED : MF_GRAYED));
+			::EnableMenuItem(edit, ID_NOTE_REDO, MF_BYCOMMAND | (CanRedoNote() ? MF_ENABLED : MF_GRAYED));
+		}
+		if (const HMENU view = ::GetSubMenu(GetMainMenuHandle(), 2))
+			::CheckMenuItem(view, ID_NOTE_WRAP, MF_BYCOMMAND | (IsWordWrapEnabled() ? MF_CHECKED : MF_UNCHECKED));
+		if (const HMENU file = ::GetSubMenu(GetMainMenuHandle(), 0))
+			::EnableMenuItem(file, ID_FILE_UPGRADE, MF_BYCOMMAND | (CanUpgradeNote() ? MF_ENABLED : MF_GRAYED));
 		bHandled = TRUE;
 		return 0;
 	}
@@ -4639,12 +4672,13 @@ public:
 		return 0;
 	}
 
-	bool SetViewTextWithoutTracking(const std::string& text)
+	bool SetViewTextWithoutTracking(const std::string& text, const UndoBuffer* selection = nullptr)
 	{
 		m_ignoreEditNotifications = true;
 		auto source = utf8_to_wstring(text);
 		const bool loaded = (text.empty() || !source.empty()) && LockNote::LoadEditorText(m_view, source);
 		CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		if (loaded && selection) m_view.SetSel(selection->m_nStartChar, selection->m_nEndChar);
 		RefreshMarkdown(true);
 		m_view.SetModify(FALSE);
 		m_ignoreEditNotifications = false;
@@ -4664,20 +4698,30 @@ public:
 		}
 		const int length = LockNote::EditorLength(m_view);
 		UpdateDocumentState(length);
-		if (!m_hWndStatusBar || !m_isStatusBarVisible || m_statsFormat.empty())
+		if (!m_hWndStatusBar || m_statsFormat.empty())
 		{
 			return;
 		}
 		DWORD start = 0;
 		::SendMessageW(m_hWndClient, EM_GETSEL, reinterpret_cast<WPARAM>(&start), 0);
-		const int lines = static_cast<int>(::SendMessageW(m_hWndClient, EM_GETLINECOUNT, 0, 0));
-		const int line = static_cast<int>(::SendMessageW(m_hWndClient, EM_LINEFROMCHAR, start, 0));
-		const int offset = static_cast<int>(::SendMessageW(m_hWndClient, EM_LINEINDEX, static_cast<WPARAM>(line), 0));
-		const int column = (std::max)(0, static_cast<int>(start) - offset);
+		LockNote::NotePosition position;
+		if (!LockNote::GetNotePosition(m_view, static_cast<long>(start), position))
+		{
+			position.total = m_view.GetLineCount();
+			position.line = m_view.LineFromChar(static_cast<int>(start)) + 1;
+			position.column = static_cast<int>(start) - m_view.LineIndex(position.line - 1) + 1;
+		}
 		wchar_t stats[192]{};
-		swprintf_s(stats, m_statsFormat.c_str(), lines, length, line + 1, column + 1);
+		swprintf_s(stats, m_statsFormat.c_str(), static_cast<int>(position.total), length,
+			static_cast<int>(position.line), static_cast<int>(position.column));
 		const wchar_t* profile = m_kdfMode == AESLayer::KdfMode::Scrypt
 			? L"scrypt    \u00B7    UTF-8" : L"PBKDF2-SHA256    \u00B7    UTF-8";
+		wchar_t zoomedProfile[64]{};
+		if (m_noteZoom != 100)
+		{
+			swprintf_s(zoomedProfile, L"%d%%   \u00B7   %s", m_noteZoom, profile);
+			profile = zoomedProfile;
+		}
 		const wchar_t* values[kStatusBarParts]{ stats, profile };
 		for (int i = 0; i < kStatusBarParts; ++i)
 		{
@@ -5139,7 +5183,7 @@ public:
 		if (paths.size() == 1 && LockNote::Core::FileDocumentService::HasModernDocumentExtension(paths.front()))
 		{
 			if (!OpenDocumentWindow(paths.front()))
-				Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+				Utils::ShowNoteMessage(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 		}
 		else
 		{
@@ -5176,8 +5220,88 @@ public:
 			L"LockNote (*.ln2)\0*.ln2\0", *this);
 		if (dlg.DoModal() == IDOK && !OpenDocumentWindow(dlg.m_szFileName))
 		{
-			Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 		}
+		return 0;
+	}
+
+	bool CanUpgradeNote() const
+	{
+		return m_cleanTemplate && m_password.empty() && !m_passwordChanged && m_text.empty() &&
+			m_view.m_hWnd && !m_view.GetModify() && LockNote::EditorLength(m_view) == 0;
+	}
+
+	void ShowUpgradeResult(const std::wstring& path, LockNote::Upgrade::Result result, bool keepBackup = false)
+	{
+		using Result = LockNote::Upgrade::Result;
+		UINT message = IDS_UPGRADE_FAILED;
+		UINT icon = MB_ICONWARNING;
+		switch (result)
+		{
+		case Result::Success:
+			message = keepBackup ? IDS_UPGRADE_BACKUP_SAVED : IDS_UPGRADE_SUCCESS;
+			icon = MB_ICONINFORMATION;
+			break;
+		case Result::BackupKept: message = IDS_UPGRADE_BACKUP_SAVED; break;
+		case Result::WrongPassword: message = IDS_INVALID_PASSWORD; break;
+		case Result::InvalidNote: message = IDS_UPGRADE_INVALID; break;
+		case Result::AlreadyCurrent:
+			message = IDS_UPGRADE_CURRENT;
+			icon = MB_ICONINFORMATION;
+			break;
+		case Result::Busy: message = IDS_UPGRADE_BUSY; break;
+		case Result::RecoveryPending: message = IDS_UPGRADE_RECOVERY; break;
+		case Result::BackupExists: message = IDS_UPGRADE_BACKUP_EXISTS; break;
+		case Result::Failed: icon = MB_ICONERROR; break;
+		case Result::CheckFiles:
+			message = IDS_UPGRADE_CHECK_FILES;
+			icon = MB_ICONERROR;
+			break;
+		}
+		auto text = WSTR(message);
+		if (message == IDS_UPGRADE_BACKUP_SAVED || message == IDS_UPGRADE_BACKUP_EXISTS)
+			text += L"\n\n" + path + L".bak";
+		else if (message == IDS_UPGRADE_CHECK_FILES)
+			text += L"\n\n" + path + L"\n" + path + L".bak";
+		Utils::ShowNoteMessage(*this, text, MB_OK | icon, ShouldUseDarkTheme());
+	}
+
+	LRESULT OnFileUpgrade(WORD, WORD, HWND, BOOL&)
+	{
+		using Result = LockNote::Upgrade::Result;
+		if (!IsWindowEnabled() || !CanUpgradeNote()) return 0;
+		const auto title = WSTR(IDS_UPGRADE_TITLE);
+		CFileDialog file(TRUE, L"exe", nullptr, OFN_HIDEREADONLY | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR |
+			OFN_DONTADDTORECENT | OFN_NODEREFERENCELINKS, L"LockNote (*.exe)\0*.exe\0", *this);
+		file.m_ofn.lpstrTitle = title.c_str();
+		if (file.DoModal() != IDOK || !CanUpgradeNote()) return 0;
+
+		// Expand the Windows short name before deriving the draft and backup names.
+		std::array<wchar_t, MAX_PATH> expanded{};
+		const DWORD length = ::GetLongPathNameW(file.m_szFileName, expanded.data(), MAX_PATH);
+		if (!length || length >= expanded.size())
+		{
+			ShowUpgradeResult(file.m_szFileName, Result::Failed);
+			return 0;
+		}
+		const std::wstring path(expanded.data(), length);
+		const auto expected = Utils::ReadFileVersion(path, true);
+		if (!expected || expected == m_moduleVersion || !Utils::HasExtension(wstring_to_utf8(path), ".exe"))
+		{
+			ShowUpgradeResult(path, expected ? Result::InvalidNote : Result::Failed);
+			return 0;
+		}
+		const auto neighbors = LockNote::Upgrade::CheckNeighbors(path);
+		if (neighbors != Result::Success)
+		{
+			ShowUpgradeResult(path, neighbors);
+			return 0;
+		}
+		CPasswordDlg::UpgradeRequest request{ path, expected, m_moduleVersion };
+		CPasswordDlg dialog(request, m_isDarkThemeApplied);
+		if (dialog.DoModal(m_hWnd) == IDOK)
+			ShowUpgradeResult(path, request.result, request.keepBackup);
+		m_view.SetFocus();
 		return 0;
 	}
 
@@ -5185,7 +5309,7 @@ public:
 	{
 		if (m_draftWarned) return;
 		m_draftWarned = true;
-		Utils::MessageBox(m_hWnd, WSTR(message), MB_OK | MB_ICONWARNING);
+		Utils::ShowNoteMessage(m_hWnd, WSTR(message), MB_OK | MB_ICONWARNING, ShouldUseDarkTheme());
 	}
 
 	bool PrepareRecovery(const std::optional<Utils::FileVersion>& version, bool opening = true)
@@ -5215,8 +5339,8 @@ public:
 				DraftWarning(IDS_DRAFT_CONFLICT);
 				return true;
 			}
-			const int choice = Utils::MessageBox(nullptr, WSTR(IDS_RECOVER_DRAFT),
-				MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON3);
+			const int choice = Utils::ShowNoteMessage(nullptr, WSTR(IDS_RECOVER_DRAFT),
+				MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON3, ShouldUseDarkTheme());
 			if (choice == IDYES)
 			{
 				m_restored.emplace(std::move(restored));
@@ -5302,14 +5426,14 @@ public:
 			else if (result.errorCode == "document-changed")
 			{
 				if (text != m_text) ScheduleDraft();
-				Utils::MessageBox(*this, WSTR(IDS_DOCUMENT_CHANGED), MB_OK | MB_ICONWARNING);
+				Utils::ShowNoteMessage(*this, WSTR(IDS_DOCUMENT_CHANGED), MB_OK | MB_ICONWARNING, ShouldUseDarkTheme());
 				return false;
 			}
 		}
 		if (!saved)
 		{
 			if (text != m_text) ScheduleDraft();
-			Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 			return false;
 		}
 		if (text.empty() && m_documentPath.empty())
@@ -5321,6 +5445,7 @@ public:
 		m_text = text;
 		FinishTyping();
 		PrepareRecovery(m_documentPath.empty() ? m_moduleVersion : Utils::ReadFileVersion(m_documentPath), false);
+		m_cleanTemplate = false;
 		m_passwordChanged = m_kdfChanged = m_bTraitsChanged = false;
 		RefreshTopMenuLayout();
 		m_view.SetModify(FALSE);
@@ -5356,11 +5481,11 @@ public:
 		if ((!modern && !plaintext && !executable) || _wcsicmp(path.c_str(), m_modulePath.c_str()) == 0 ||
 			(!m_documentPath.empty() && _wcsicmp(path.c_str(), m_documentPath.c_str()) == 0))
 		{
-			Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 			return 0;
 		}
-		if (plaintext && Utils::MessageBox(*this, WSTR(IDS_EXPORT_PLAINTEXT),
-			MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
+		if (plaintext && Utils::ShowNoteMessage(*this, WSTR(IDS_EXPORT_PLAINTEXT),
+			MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING, ShouldUseDarkTheme()) != IDYES)
 		{
 			return 0;
 		}
@@ -5381,7 +5506,7 @@ public:
 		CryptoPP::SecureWipeBuffer(password.data(), password.size());
 		if (!saved)
 		{
-			Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+			Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 		}
 		return 0;
 	}
@@ -5393,7 +5518,7 @@ public:
 		const auto text = GetText();
 		if (m_text != text || m_passwordChanged || (m_kdfChanged && !m_password.empty()))
 		{
-			const int choice = Utils::MessageBox(*this, WSTR(IDS_SAVE_CHANGES), MB_YESNOCANCEL | MB_ICONQUESTION);
+			const int choice = Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_CHANGES), MB_YESNOCANCEL | MB_ICONQUESTION, ShouldUseDarkTheme());
 			if (choice != IDNO && (choice != IDYES || !SaveCurrentDocument(text)))
 			{
 				return 0;
@@ -5624,6 +5749,8 @@ public:
 		LRESULT OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 		{
 			m_dwSearchFlags = FR_DOWN;
+			// A saved note can later be emptied, but its original image is still mapped.
+			m_cleanTemplate = m_moduleVersion && m_documentPath.empty() && m_password.empty() && m_text.empty();
 
 			// Give even the initial WM_CTLCOLOR messages the selected palette.
 			UpdateWindowFrameStyle();
@@ -5670,7 +5797,6 @@ public:
 			::SendMessageW(m_view, EM_SETUNDOLIMIT, 0, 0);
 			::SendMessageW(m_view, EM_AUTOURLDETECT, FALSE, 0);
 			::SendMessageW(m_view, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SELCHANGE);
-			m_isWordWrapEnabled = true;
 
 			const int dpi = static_cast<int>(GetWindowDpiValue(m_hWnd));
 			if (!m_hasPreparedInitialWindowSize)
@@ -5692,7 +5818,7 @@ public:
 			{
 				if (!SetViewTextWithoutTracking(m_restored ? *m_restored : m_text))
 				{
-					Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+					Utils::ShowNoteMessage(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 					return -1;
 				}
 			}
@@ -5751,6 +5877,7 @@ public:
 		ChangeSubMenuText(2, 1, WSTR(IDS_MENU_FONT_SIZE));
 		ChangeSubMenuText(2, 2, WSTR(IDS_MENU_LANGUAGE));
 		ChangeMenuItemText(ID_FILE_OPEN, WSTR(IDS_OPEN_DOCUMENT));
+		ChangeMenuItemText(ID_FILE_UPGRADE, WSTR(IDS_UPGRADE_MENU));
 		ChangeMenuItemText(ID_FILE_SAVE, WSTR(IDS_SAVE_DOCUMENT));
 		ChangeMenuItemText(ID_FILE_SAVE_AS, WSTR(IDS_MENUITEM_SAVEAS));
 		ChangeMenuItemText(ID_FILE_CHANGEPASSWORD, WSTR(IDS_CHANGE_PASSWORD));
@@ -5769,7 +5896,7 @@ public:
 		ChangeMenuItemText(ID_MENU_HELP, WSTR(IDS_MENU_HELP));
 		ChangeMenuItemText(ID_APP_ABOUT, WSTR(IDS_ABOUT_TITLE));
 		ConfigureThemeMenu();
-		ConfigureEditSearchPlaceholders();
+		ConfigureEditorMenus();
 		UpdateThemeMenuChecks();
 		ChangeMenuText(4, GetEncryptionMenuCaption());
 		ChangeMenuItemText(ID_ENCRYPTION_SCRYPT, GetEncryptionModernCaption());
@@ -5780,55 +5907,29 @@ public:
 		RefreshTopMenuLayout();
 	}
 
-	void ConfigureEditSearchPlaceholders()
+	void ConfigureEditorMenus()
 	{
-		HMENU hMenu = GetMainMenuHandle();
-		if (hMenu == nullptr)
+		const auto menu = GetMainMenuHandle();
+		const auto edit = ::GetSubMenu(menu, 1);
+		const auto view = ::GetSubMenu(menu, 2);
+		if (!edit || !view) return;
+		// Refresh on language changes without adding duplicate commands or separators.
+		auto put = [](HMENU popup, UINT command, const std::wstring& label, UINT before = UINT_MAX)
 		{
-			return;
-		}
-
-		HMENU hEditMenu = ::GetSubMenu(hMenu, 1);
-		if (hEditMenu == nullptr)
-		{
-			return;
-		}
-
-		::RemoveMenu(hEditMenu, kMenuCmdFindPreviousPlaceholder, MF_BYCOMMAND);
-		::RemoveMenu(hEditMenu, kMenuCmdReplacePlaceholder, MF_BYCOMMAND);
-		::RemoveMenu(hEditMenu, ID_EDIT_FINDPREVIOUS, MF_BYCOMMAND);
-		::RemoveMenu(hEditMenu, ID_EDIT_REPLACE_PANEL, MF_BYCOMMAND);
-
-		const int itemCount = ::GetMenuItemCount(hEditMenu);
-		int findNextPos = -1;
-		for (int pos = 0; pos < itemCount; ++pos)
-		{
-			if (::GetMenuItemID(hEditMenu, pos) == ID_EDIT_FINDNEXT)
-			{
-				findNextPos = pos;
-				break;
-			}
-		}
-		if (findNextPos < 0)
-		{
-			return;
-		}
-
-		const std::wstring findPrevCaption = GetFindPreviousMenuCaption();
-		const std::wstring replaceCaption = GetReplaceMenuCaption();
-
-		::InsertMenuW(
-			hEditMenu,
-			findNextPos + 1,
-			MF_BYPOSITION | MF_STRING,
-			ID_EDIT_FINDPREVIOUS,
-			findPrevCaption.c_str());
-		::InsertMenuW(
-			hEditMenu,
-			findNextPos + 2,
-			MF_BYPOSITION | MF_STRING,
-			ID_EDIT_REPLACE_PANEL,
-			replaceCaption.c_str());
+			::RemoveMenu(popup, command, MF_BYCOMMAND);
+			if (before == UINT_MAX) ::AppendMenuW(popup, MF_STRING, command, label.c_str());
+			else ::InsertMenuW(popup, before, MF_BYCOMMAND | MF_STRING, command, label.c_str());
+		};
+		::RemoveMenu(edit, ID_NOTE_REDO, MF_BYCOMMAND);
+		::InsertMenuW(edit, 1, MF_BYPOSITION | MF_STRING, ID_NOTE_REDO, (WSTR(IDS_NOTE_REDO) + L"\tCtrl+Y").c_str());
+		put(edit, ID_EDIT_FINDPREVIOUS, GetFindPreviousMenuCaption(), ID_EDIT_FINDNEXT);
+		put(edit, ID_EDIT_REPLACE_PANEL, GetReplaceMenuCaption(), ID_EDIT_SELECT_ALL);
+		put(edit, ID_NOTE_GOTO, WSTR(IDS_NOTE_GOTO) + L"\tCtrl+G", ID_EDIT_SELECT_ALL);
+		put(edit, ID_NOTE_DATE, WSTR(IDS_NOTE_DATE) + L"\tF5");
+		put(view, ID_NOTE_WRAP, WSTR(IDS_NOTE_WRAP));
+		put(view, ID_NOTE_ZOOM_IN, WSTR(IDS_NOTE_ZOOM_IN) + L"\tCtrl++");
+		put(view, ID_NOTE_ZOOM_OUT, WSTR(IDS_NOTE_ZOOM_OUT) + L"\tCtrl+-");
+		put(view, ID_NOTE_ZOOM_RESET, WSTR(IDS_NOTE_ZOOM_RESET) + L"\tCtrl+0");
 	}
 
 	void ConfigureThemeMenu()
@@ -5957,27 +6058,53 @@ public:
 		return ::SendMessageW(ActiveTextControl(), WM_PASTE, 0, 0);
 	}
 
-	LRESULT OnEditUndo(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	bool CanUndoNote() const
 	{
-		if (ActiveTextControl() != m_view.m_hWnd) return ::SendMessageW(ActiveTextControl(), WM_UNDO, 0, 0);
-		if (!m_listUndo.empty())
+		const auto control = ActiveTextControl();
+		if (control != m_view.m_hWnd) return ::SendMessageW(control, EM_CANUNDO, 0, 0) != FALSE;
+		return !m_composing && !m_undo.empty();
+	}
+
+	bool CanRedoNote() const
+	{
+		return ActiveTextControl() == m_view.m_hWnd && !m_composing && !m_redo.empty();
+	}
+
+	void RestoreHistory(History& from, History& to)
+	{
+		if (m_composing || from.empty()) return;
+		FinishTyping();
+		if (from.empty()) return; // A typing burst may have made no net change.
+		auto& snapshot = from.back();
+		if (!SetViewTextWithoutTracking(snapshot.m_strText, &snapshot))
 		{
-			if (!SetViewTextWithoutTracking(m_listUndo.back().m_strText))
-			{
-				Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
-				return 0;
-			}
-			::KillTimer(m_hWnd, kUndoTimer);
-			m_typing = false;
-			m_undoBytes -= m_listUndo.back().m_strText.size();
-			m_currentBuffer = std::move(m_listUndo.back());
-			m_listUndo.pop_back();
-			m_view.SetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
+			// A failed text stream may have partially replaced the document.
+			SetViewTextWithoutTracking(m_currentBuffer.m_strText, &m_currentBuffer);
 			m_view.SetModify(m_currentBuffer.m_strText != m_text);
-			ScheduleDraft();
-			if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
-			UpdateStatusBar();
+			Utils::ShowNoteMessage(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
+			return;
 		}
+		m_historyBytes -= snapshot.m_strText.size();
+		m_currentBuffer.Swap(snapshot);
+		to.splice(to.end(), from, std::prev(from.end()));
+		TrimHistoryAfterAdding(snapshot.m_strText.size());
+		m_view.SetModify(m_currentBuffer.m_strText != m_text);
+		ScheduleDraft();
+		if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
+		UpdateStatusBar();
+	}
+
+	LRESULT OnEditUndo(WORD, WORD, HWND, BOOL&)
+	{
+		const auto control = ActiveTextControl();
+		if (control != m_view.m_hWnd) return ::SendMessageW(control, WM_UNDO, 0, 0);
+		RestoreHistory(m_undo, m_redo);
+		return 0;
+	}
+
+	LRESULT OnEditRedo(WORD, WORD, HWND, BOOL&)
+	{
+		if (CanRedoNote()) RestoreHistory(m_redo, m_undo);
 		return 0;
 	}
 
@@ -6250,7 +6377,7 @@ public:
 		{
 			if (result.size() + hit - pos + replaceText.size() > limit)
 			{
-				Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+				Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 				return;
 			}
 			result.append(document, pos, hit - pos);
@@ -6262,12 +6389,12 @@ public:
 			result.append(document, pos);
 			if (!LockNote::Text::LineEndings(m_text).fits(result, limit))
 			{
-				Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+				Utils::ShowNoteMessage(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 				return;
 			}
 			FinishTyping();
 			m_view.SetSelAll();
-			m_view.ReplaceSel(result.c_str(), TRUE);
+			LockNote::LoadEditorText(m_view, result, true);
 			m_view.SetSel(0, 0);
 			UpdateStatusBar();
 		}
@@ -6349,7 +6476,7 @@ public:
 			{
 				char szErrorMessage[MAX_PATH] = "";
 				sprintf_s(szErrorMessage, MAX_PATH, STR(IDS_FIND_NOT_FOUND).c_str(), m_strSearchString.c_str());
-				Utils::MessageBox(*this, utf8_to_wstring(szErrorMessage).c_str(), MB_OK | MB_ICONWARNING);
+				Utils::ShowNoteMessage(*this, utf8_to_wstring(szErrorMessage).c_str(), MB_OK | MB_ICONWARNING, ShouldUseDarkTheme());
 			}
 			FocusFindPanelEdit(false);
 		}
@@ -6517,15 +6644,10 @@ public:
 
 		if (!m_typing)
 		{
-			m_undoBytes += m_currentBuffer.m_strText.size();
-			while (!m_listUndo.empty() && (m_undoBytes > kUndoByteBudget || m_listUndo.size() >= kUndoEntryLimit))
-			{
-				auto& discarded = m_listUndo.front().m_strText;
-				m_undoBytes -= discarded.size();
-				CryptoPP::SecureWipeBuffer(discarded.data(), discarded.size());
-				m_listUndo.pop_front();
-			}
-			m_listUndo.push_back(std::move(m_currentBuffer));
+			for (const auto& entry : m_redo) m_historyBytes -= entry.m_strText.size();
+			m_redo.clear();
+			m_currentBuffer.Swap(m_undo.emplace_back());
+			TrimHistoryAfterAdding(m_undo.back().m_strText.size());
 			m_typing = true;
 		}
 		m_view.SetModify(TRUE);
@@ -6552,7 +6674,7 @@ public:
 				}
 				if (!Utils::ConstantTimeEquals(strOldPassword, m_password))
 				{
-					Utils::MessageBox(*this, WSTR(IDS_INVALID_PASSWORD), MB_OK | MB_ICONERROR);
+					Utils::ShowNoteMessage(*this, WSTR(IDS_INVALID_PASSWORD), MB_OK | MB_ICONERROR, ShouldUseDarkTheme());
 					return 0;
 				}
 			}
@@ -6567,7 +6689,7 @@ public:
 		m_password = std::move(strNewPassword);
 		m_passwordChanged = true;
 		UpdateStatusBar();
-		Utils::MessageBox(*this, WSTR(IDS_PASSWORD_CHANGED), MB_OK | MB_ICONINFORMATION);
+		Utils::ShowNoteMessage(*this, WSTR(IDS_PASSWORD_CHANGED), MB_OK | MB_ICONINFORMATION, ShouldUseDarkTheme());
 		return 0;
 	}
 

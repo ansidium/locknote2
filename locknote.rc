@@ -50,13 +50,42 @@ BEGIN
     "H",            ID_EDIT_REPLACE_PANEL,        VIRTKEY, CONTROL, NOINVERT
     "B",            ID_MARKDOWN_BOLD,       VIRTKEY, CONTROL, NOINVERT
     "I",            ID_MARKDOWN_ITALIC,     VIRTKEY, CONTROL, NOINVERT
+    "X",            ID_MARKDOWN_STRIKE,     VIRTKEY, CONTROL, SHIFT, NOINVERT
     "P",            ID_VIEW_COMMAND_PALETTE,      VIRTKEY, CONTROL, SHIFT, NOINVERT
     "O",            ID_FILE_OPEN,           VIRTKEY, CONTROL, NOINVERT
     "S",            ID_FILE_SAVE_AS,        VIRTKEY, SHIFT, CONTROL, NOINVERT
     "S",            ID_FILE_SAVE,           VIRTKEY, CONTROL, NOINVERT
     VK_F3,          ID_EDIT_FINDNEXT,       VIRTKEY, NOINVERT
     VK_F3,          ID_EDIT_FINDPREVIOUS,   VIRTKEY, SHIFT, NOINVERT
-    //VK_F8,          ID_CHANGE_LANGUAGE,      VIRTKEY, NOINVERT
+    "Y",            ID_NOTE_REDO,           VIRTKEY, CONTROL, NOINVERT
+    "Z",            ID_NOTE_REDO,           VIRTKEY, CONTROL, SHIFT, NOINVERT
+    "G",            ID_NOTE_GOTO,           VIRTKEY, CONTROL, NOINVERT
+    VK_F5,          ID_NOTE_DATE,           VIRTKEY, NOINVERT
+    VK_OEM_PLUS,    ID_NOTE_ZOOM_IN,        VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_PLUS,    ID_NOTE_ZOOM_IN,        VIRTKEY, CONTROL, SHIFT, NOINVERT
+    VK_ADD,         ID_NOTE_ZOOM_IN,        VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_MINUS,   ID_NOTE_ZOOM_OUT,       VIRTKEY, CONTROL, NOINVERT
+    VK_SUBTRACT,    ID_NOTE_ZOOM_OUT,       VIRTKEY, CONTROL, NOINVERT
+    "0",            ID_NOTE_ZOOM_RESET,     VIRTKEY, CONTROL, NOINVERT
+    VK_NUMPAD0,     ID_NOTE_ZOOM_RESET,     VIRTKEY, CONTROL, NOINVERT
+END
+
+IDD_GOTO_LINE DIALOGEX 0, 0, 204, 90
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "", IDC_GOTO_PROMPT, 12, 8, 180, 12, SS_NOPREFIX
+    EDITTEXT        IDC_GOTO_LINE, 12, 24, 180, 14, ES_NUMBER | ES_AUTOHSCROLL | NOT WS_BORDER
+    LTEXT           "", IDC_GOTO_ERROR, 12, 43, 180, 12, SS_NOPREFIX
+    DEFPUSHBUTTON   "", IDOK, 12, 62, 86, 18
+    PUSHBUTTON      "", IDCANCEL, 106, 62, 86, 18
+END
+
+IDD_NOTE_MESSAGE DIALOGEX 0, 0, 220, 76
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "", IDC_NOTE_MESSAGE, 12, 12, 196, 30, SS_NOPREFIX | SS_EDITCONTROL
 END
 
 #endif    // Neutral resources
@@ -155,6 +184,7 @@ BEGIN
         MENUITEM "Kopie speichern...\tStrg+Umschalt+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "&Passwort ändern...",        ID_FILE_CHANGEPASSWORD
+        MENUITEM "Andere EXE-Notiz aktualisieren…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "Beenden",                     ID_APP_EXIT
     END
@@ -224,6 +254,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "OK"
+    IDYES                   "&Ja"
+    IDNO                    "&Nein"
     IDS_INVALID_PASSWORD    "Sie haben ein ungültiges Passwort eingegeben."
     IDS_PASSWORD_CHANGED    "Das neue Passwort gilt nach dem Speichern."
     IDS_SAVE_CHANGES        "Möchten Sie Ihre Änderungen speichern?"
@@ -238,7 +271,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
     IDS_ABOUT_TITLE         "Über LockNote 2"
     IDS_VISIT_WEBSITE       "Projekt auf GitHub"
 END
@@ -328,6 +361,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Aktuelles Passwort"
     IDS_WEBSITE_FAILED "Die Projektseite konnte nicht geöffnet werden."
     IDS_COMMAND_RUN "Ausführen"
+    IDS_NOTE_REDO "Wiederholen"
+    IDS_NOTE_DATE "Uhrzeit und Datum"
+    IDS_NOTE_WRAP "Zeilenumbruch"
+    IDS_NOTE_GOTO "Gehe zu Zeile…"
+    IDS_GOTO_PROMPT "Zeilennummer (1–%d)"
+    IDS_GOTO_ERROR "Geben Sie eine Zeilennummer in diesem Bereich ein."
+    IDS_GOTO_ACTION "Gehe zu"
+    IDS_NOTE_ZOOM_IN "Vergrößern"
+    IDS_NOTE_ZOOM_OUT "Verkleinern"
+    IDS_NOTE_ZOOM_RESET "Standardzoom"
+    IDS_UPGRADE_MENU "Andere EXE-Notiz aktualisieren…"
+    IDS_UPGRADE_TITLE "EXE-Notiz aktualisieren"
+    IDS_UPGRADE_ACTION "Aktualisieren"
+    IDS_UPGRADE_INFO "LockNote ersetzt diese EXE-Datei. Standardmäßig bleibt nur die aktualisierte Datei erhalten."
+    IDS_UPGRADE_BACKUP "Sicherungskopie behalten (.bak)"
+    IDS_UPGRADE_PROGRESS "Aktualisierung läuft…"
+    IDS_UPGRADE_SUCCESS "Notiz aktualisiert."
+    IDS_UPGRADE_BACKUP_SAVED "Notiz aktualisiert. Die Sicherungskopie liegt hier"
+    IDS_UPGRADE_INVALID "Diese Datei ist keine unterstützte LockNote-Notiz im EXE-Format."
+    IDS_UPGRADE_CURRENT "Die Notiz verwendet bereits diese oder eine neuere Version von LockNote."
+    IDS_UPGRADE_BUSY "Die Datei wird verwendet. Schließen Sie die Notiz und versuchen Sie es erneut."
+    IDS_UPGRADE_RECOVERY "Für diese Notiz liegt ein Entwurf vor. Öffnen Sie die Notiz zuerst, um ihn wiederherzustellen oder zu verwerfen."
+    IDS_UPGRADE_BACKUP_EXISTS "Eine Sicherungskopie ist bereits vorhanden. Verschieben oder benennen Sie sie um und versuchen Sie es erneut."
+    IDS_UPGRADE_FAILED "Die Notiz konnte nicht aktualisiert werden. Prüfen Sie die Datei und Ihre Schreibrechte."
+    IDS_UPGRADE_CHECK_FILES "Fehler beim Ersetzen der Datei. Prüfen Sie die EXE-Datei und die Sicherungskopie (.exe.bak), bevor Sie fortfahren."
     IDS_EXPORT_PLAINTEXT "Diese Textdatei wird ohne Passwort gespeichert. Fortfahren?"
     IDS_MENU_HELP           "&Hilfe"
 END
@@ -431,6 +489,7 @@ BEGIN
         MENUITEM "Save a Copy...\tCtrl+Shift+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "Change Password...",          ID_FILE_CHANGEPASSWORD
+        MENUITEM "Update another EXE note…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "E&xit",                       ID_APP_EXIT
     END
@@ -524,8 +583,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,3,0,0
- PRODUCTVERSION 2,3,0,0
+ FILEVERSION 2,3,1,0
+ PRODUCTVERSION 2,3,1,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -542,12 +601,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.0.0"
+            VALUE "FileVersion", "2.3.1.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.0.0"
+            VALUE "ProductVersion", "2.3.1.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -576,6 +635,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "OK"
+    IDYES                   "&Yes"
+    IDNO                    "&No"
     IDS_INVALID_PASSWORD    "Incorrect password."
     IDS_PASSWORD_CHANGED    "The new password takes effect when you save."
     IDS_SAVE_CHANGES        "Do you want to save your changes?"
@@ -590,7 +652,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "About LockNote 2"
     IDS_VISIT_WEBSITE       "Project on GitHub"
 END
@@ -680,6 +742,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Current password"
     IDS_WEBSITE_FAILED "Could not open the project page."
     IDS_COMMAND_RUN "Run"
+    IDS_NOTE_REDO "Redo"
+    IDS_NOTE_DATE "Time and date"
+    IDS_NOTE_WRAP "Word wrap"
+    IDS_NOTE_GOTO "Go to line…"
+    IDS_GOTO_PROMPT "Line number (1–%d)"
+    IDS_GOTO_ERROR "Enter a line number in this range."
+    IDS_GOTO_ACTION "Go to"
+    IDS_NOTE_ZOOM_IN "Zoom in"
+    IDS_NOTE_ZOOM_OUT "Zoom out"
+    IDS_NOTE_ZOOM_RESET "Reset zoom"
+    IDS_UPGRADE_MENU "Update another EXE note…"
+    IDS_UPGRADE_TITLE "Update EXE note"
+    IDS_UPGRADE_ACTION "Update"
+    IDS_UPGRADE_INFO "LockNote will replace this EXE. By default, only the updated file will remain."
+    IDS_UPGRADE_BACKUP "Keep a backup (.bak)"
+    IDS_UPGRADE_PROGRESS "Updating…"
+    IDS_UPGRADE_SUCCESS "Note updated."
+    IDS_UPGRADE_BACKUP_SAVED "Note updated. Backup saved to"
+    IDS_UPGRADE_INVALID "This file is not a supported LockNote EXE note."
+    IDS_UPGRADE_CURRENT "This note already uses this version of LockNote or a newer one."
+    IDS_UPGRADE_BUSY "The file is in use. Close the note and try again."
+    IDS_UPGRADE_RECOVERY "This note has a recovery draft. Open the note first to restore or discard the draft."
+    IDS_UPGRADE_BACKUP_EXISTS "A backup already exists. Move or rename it and try again."
+    IDS_UPGRADE_FAILED "Could not update the note. Check the file and your write permissions."
+    IDS_UPGRADE_CHECK_FILES "An error occurred while replacing the file. Check both the EXE and the backup (.exe.bak) before continuing."
     IDS_EXPORT_PLAINTEXT "This text file will have no password. Continue?"
     IDS_MENU_HELP           "&Help"
 END
@@ -783,6 +870,7 @@ BEGIN
         MENUITEM "Enregistrer une copie...\tCtrl+Shift+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "Changer le mot de passe...",  ID_FILE_CHANGEPASSWORD
+        MENUITEM "Mettre à jour une autre note EXE…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "&Quitter",                    ID_APP_EXIT
     END
@@ -878,6 +966,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "OK"
+    IDYES                   "&Oui"
+    IDNO                    "&Non"
     IDS_INVALID_PASSWORD    "Vous avez fourni un mot de passe invalide."
     IDS_PASSWORD_CHANGED    "Le nouveau mot de passe prendra effet à l’enregistrement."
     IDS_SAVE_CHANGES        "Enregistrer les modifications ?"
@@ -892,7 +983,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "À propos de LockNote 2"
     IDS_VISIT_WEBSITE       "Projet sur GitHub"
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
@@ -982,6 +1073,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Mot de passe actuel"
     IDS_WEBSITE_FAILED "Impossible d’ouvrir la page du projet."
     IDS_COMMAND_RUN "Exécuter"
+    IDS_NOTE_REDO "Rétablir"
+    IDS_NOTE_DATE "Heure et date"
+    IDS_NOTE_WRAP "Retour automatique à la ligne"
+    IDS_NOTE_GOTO "Atteindre la ligne…"
+    IDS_GOTO_PROMPT "Numéro de ligne (1–%d)"
+    IDS_GOTO_ERROR "Saisissez un numéro dans cet intervalle."
+    IDS_GOTO_ACTION "Atteindre"
+    IDS_NOTE_ZOOM_IN "Zoom avant"
+    IDS_NOTE_ZOOM_OUT "Zoom arrière"
+    IDS_NOTE_ZOOM_RESET "Réinitialiser le zoom"
+    IDS_UPGRADE_MENU "Mettre à jour une autre note EXE…"
+    IDS_UPGRADE_TITLE "Mettre à jour la note EXE"
+    IDS_UPGRADE_ACTION "Mettre à jour"
+    IDS_UPGRADE_INFO "LockNote remplacera ce fichier EXE. Par défaut, seul le fichier mis à jour sera conservé."
+    IDS_UPGRADE_BACKUP "Conserver une copie de sauvegarde (.bak)"
+    IDS_UPGRADE_PROGRESS "Mise à jour…"
+    IDS_UPGRADE_SUCCESS "Note mise à jour."
+    IDS_UPGRADE_BACKUP_SAVED "Note mise à jour. Copie de sauvegarde"
+    IDS_UPGRADE_INVALID "Ce fichier n’est pas une note EXE prise en charge par LockNote."
+    IDS_UPGRADE_CURRENT "Cette note utilise déjà cette version de LockNote ou une version plus récente."
+    IDS_UPGRADE_BUSY "Ce fichier est en cours d’utilisation. Fermez la note et réessayez."
+    IDS_UPGRADE_RECOVERY "Un brouillon de cette note peut être récupéré. Ouvrez d’abord la note pour le restaurer ou le supprimer."
+    IDS_UPGRADE_BACKUP_EXISTS "Une copie de sauvegarde existe déjà. Déplacez-la ou renommez-la, puis réessayez."
+    IDS_UPGRADE_FAILED "Impossible de mettre à jour la note. Vérifiez le fichier et vos droits en écriture."
+    IDS_UPGRADE_CHECK_FILES "Une erreur est survenue pendant le remplacement du fichier. Vérifiez le fichier EXE et la copie de sauvegarde (.exe.bak) avant de continuer."
     IDS_EXPORT_PLAINTEXT "Ce fichier texte sera enregistré sans mot de passe. Continuer ?"
     IDS_MENU_HELP           "&Aide"
 END
@@ -1085,6 +1201,7 @@ BEGIN
         MENUITEM "Kopie opslaan...\tCtrl+Shift+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "Wachtwoord veranderen...",    ID_FILE_CHANGEPASSWORD
+        MENUITEM "Andere EXE-notitie bijwerken…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "Af&sluiten",                  ID_APP_EXIT
     END
@@ -1180,6 +1297,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "OK"
+    IDYES                   "&Ja"
+    IDNO                    "&Nee"
     IDS_INVALID_PASSWORD    "U heeft een verkeerd wachtwoord ingevoerd."
     IDS_PASSWORD_CHANGED    "Het nieuwe wachtwoord geldt na het opslaan."
     IDS_SAVE_CHANGES        "Wilt u de wijzigingen opslaan?"
@@ -1194,7 +1314,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Over LockNote 2"
     IDS_VISIT_WEBSITE       "Project op GitHub"
 END
@@ -1284,6 +1404,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Huidig wachtwoord"
     IDS_WEBSITE_FAILED "Kan de projectpagina niet openen."
     IDS_COMMAND_RUN "Uitvoeren"
+    IDS_NOTE_REDO "Opnieuw uitvoeren"
+    IDS_NOTE_DATE "Tijd en datum"
+    IDS_NOTE_WRAP "Automatische terugloop"
+    IDS_NOTE_GOTO "Ga naar regel…"
+    IDS_GOTO_PROMPT "Regelnummer (1–%d)"
+    IDS_GOTO_ERROR "Voer een regelnummer binnen dit bereik in."
+    IDS_GOTO_ACTION "Ga naar"
+    IDS_NOTE_ZOOM_IN "Inzoomen"
+    IDS_NOTE_ZOOM_OUT "Uitzoomen"
+    IDS_NOTE_ZOOM_RESET "Zoom herstellen"
+    IDS_UPGRADE_MENU "Andere EXE-notitie bijwerken…"
+    IDS_UPGRADE_TITLE "EXE-notitie bijwerken"
+    IDS_UPGRADE_ACTION "Bijwerken"
+    IDS_UPGRADE_INFO "LockNote vervangt dit EXE-bestand. Standaard blijft alleen het bijgewerkte bestand bewaard."
+    IDS_UPGRADE_BACKUP "Back-up bewaren (.bak)"
+    IDS_UPGRADE_PROGRESS "Bezig met bijwerken…"
+    IDS_UPGRADE_SUCCESS "Notitie bijgewerkt."
+    IDS_UPGRADE_BACKUP_SAVED "Notitie bijgewerkt. Back-up opgeslagen in"
+    IDS_UPGRADE_INVALID "Dit bestand is geen ondersteunde EXE-notitie van LockNote."
+    IDS_UPGRADE_CURRENT "Deze notitie gebruikt al deze versie van LockNote of een nieuwere versie."
+    IDS_UPGRADE_BUSY "Het bestand is in gebruik. Sluit de notitie en probeer het opnieuw."
+    IDS_UPGRADE_RECOVERY "Er is een herstelversie van deze notitie. Open de notitie eerst om die versie te herstellen of te verwijderen."
+    IDS_UPGRADE_BACKUP_EXISTS "Er bestaat al een back-up. Verplaats of hernoem deze en probeer het opnieuw."
+    IDS_UPGRADE_FAILED "De notitie kon niet worden bijgewerkt. Controleer het bestand en uw schrijfrechten."
+    IDS_UPGRADE_CHECK_FILES "Er is een fout opgetreden bij het vervangen van het bestand. Controleer het EXE-bestand en de back-up (.exe.bak) voordat u verdergaat."
     IDS_EXPORT_PLAINTEXT "Dit tekstbestand krijgt geen wachtwoord. Doorgaan?"
     IDS_MENU_HELP           "&Help"
 END
@@ -1387,6 +1532,7 @@ BEGIN
         MENUITEM "Guardar una copia...\tCtrl+Shift+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "Cambiar contraseña...",      ID_FILE_CHANGEPASSWORD
+        MENUITEM "Actualizar otra nota EXE…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "&Salir",                      ID_APP_EXIT
     END
@@ -1482,6 +1628,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "Aceptar"
+    IDYES                   "&Sí"
+    IDNO                    "&No"
     IDS_INVALID_PASSWORD    "La contraseña no es válida."
     IDS_PASSWORD_CHANGED    "La nueva contraseña se aplicará al guardar."
     IDS_SAVE_CHANGES        "¿Desea guardar los cambios?"
@@ -1496,7 +1645,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Acerca de LockNote 2"
     IDS_VISIT_WEBSITE       "Proyecto en GitHub"
 END
@@ -1586,6 +1735,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Contraseña actual"
     IDS_WEBSITE_FAILED "No se pudo abrir la página del proyecto."
     IDS_COMMAND_RUN "Ejecutar"
+    IDS_NOTE_REDO "Rehacer"
+    IDS_NOTE_DATE "Hora y fecha"
+    IDS_NOTE_WRAP "Ajuste de línea"
+    IDS_NOTE_GOTO "Ir a la línea…"
+    IDS_GOTO_PROMPT "Número de línea (1–%d)"
+    IDS_GOTO_ERROR "Escribe un número de línea dentro de este intervalo."
+    IDS_GOTO_ACTION "Ir a"
+    IDS_NOTE_ZOOM_IN "Acercar"
+    IDS_NOTE_ZOOM_OUT "Alejar"
+    IDS_NOTE_ZOOM_RESET "Restablecer zoom"
+    IDS_UPGRADE_MENU "Actualizar otra nota EXE…"
+    IDS_UPGRADE_TITLE "Actualizar nota EXE"
+    IDS_UPGRADE_ACTION "Actualizar"
+    IDS_UPGRADE_INFO "LockNote sustituirá este archivo EXE. De forma predeterminada, solo se conservará el archivo actualizado."
+    IDS_UPGRADE_BACKUP "Conservar una copia de seguridad (.bak)"
+    IDS_UPGRADE_PROGRESS "Actualizando…"
+    IDS_UPGRADE_SUCCESS "Nota actualizada."
+    IDS_UPGRADE_BACKUP_SAVED "Nota actualizada. Copia de seguridad guardada en"
+    IDS_UPGRADE_INVALID "Este archivo no es una nota EXE compatible con LockNote."
+    IDS_UPGRADE_CURRENT "Esta nota ya usa esta versión de LockNote o una posterior."
+    IDS_UPGRADE_BUSY "El archivo está en uso. Cierre la nota e inténtelo de nuevo."
+    IDS_UPGRADE_RECOVERY "Hay un borrador de esta nota pendiente de recuperación. Abra primero la nota para restaurarlo o descartarlo."
+    IDS_UPGRADE_BACKUP_EXISTS "Ya existe una copia de seguridad. Muévala o cámbiele el nombre e inténtelo de nuevo."
+    IDS_UPGRADE_FAILED "No se pudo actualizar la nota. Compruebe el archivo y sus permisos de escritura."
+    IDS_UPGRADE_CHECK_FILES "Se produjo un error al sustituir el archivo. Compruebe el archivo EXE y la copia de seguridad (.exe.bak) antes de continuar."
     IDS_EXPORT_PLAINTEXT "El archivo de texto se guardará sin contraseña. ¿Continuar?"
     IDS_MENU_HELP           "Ay&uda"
 END
@@ -1687,6 +1861,7 @@ MENUITEM "Salva\tCtrl+S", ID_FILE_SAVE
 MENUITEM "Salva una copia...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Cambia password...", ID_FILE_CHANGEPASSWORD
+MENUITEM "Aggiorna un’altra nota EXE…", ID_FILE_UPGRADE, GRAYED
 MENUITEM SEPARATOR
 MENUITEM "Esci", ID_APP_EXIT
 END
@@ -1780,8 +1955,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,0,0
-PRODUCTVERSION 2,3,0,0
+FILEVERSION 2,3,1,0
+PRODUCTVERSION 2,3,1,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -1798,12 +1973,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.0.0"
+VALUE "FileVersion", "2.3.1.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.0.0"
+VALUE "ProductVersion", "2.3.1.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -1832,6 +2007,9 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "LockNote 2"
+    IDOK                    "OK"
+    IDYES                   "&Sì"
+    IDNO                    "&No"
     IDS_INVALID_PASSWORD    "È stata fornita una password non valida."
     IDS_PASSWORD_CHANGED    "La nuova password avrà effetto al salvataggio."
     IDS_SAVE_CHANGES        "Salvare le modifiche?"
@@ -1846,7 +2024,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
     IDS_VISIT_WEBSITE       "Progetto su GitHub"
 END
@@ -1936,6 +2114,31 @@ BEGIN
     IDS_CURRENT_PASSWORD "Password attuale"
     IDS_WEBSITE_FAILED "Impossibile aprire la pagina del progetto."
     IDS_COMMAND_RUN "Esegui"
+    IDS_NOTE_REDO "Ripristina"
+    IDS_NOTE_DATE "Ora e data"
+    IDS_NOTE_WRAP "A capo automatico"
+    IDS_NOTE_GOTO "Vai alla riga…"
+    IDS_GOTO_PROMPT "Numero di riga (1–%d)"
+    IDS_GOTO_ERROR "Inserisci un numero di riga in questo intervallo."
+    IDS_GOTO_ACTION "Vai"
+    IDS_NOTE_ZOOM_IN "Ingrandisci"
+    IDS_NOTE_ZOOM_OUT "Riduci"
+    IDS_NOTE_ZOOM_RESET "Reimposta zoom"
+    IDS_UPGRADE_MENU "Aggiorna un’altra nota EXE…"
+    IDS_UPGRADE_TITLE "Aggiorna nota EXE"
+    IDS_UPGRADE_ACTION "Aggiorna"
+    IDS_UPGRADE_INFO "LockNote sostituirà questo file EXE. Per impostazione predefinita verrà conservato solo il file aggiornato."
+    IDS_UPGRADE_BACKUP "Conserva una copia di backup (.bak)"
+    IDS_UPGRADE_PROGRESS "Aggiornamento…"
+    IDS_UPGRADE_SUCCESS "Nota aggiornata."
+    IDS_UPGRADE_BACKUP_SAVED "Nota aggiornata. Copia di backup salvata in"
+    IDS_UPGRADE_INVALID "Questo file non è una nota EXE supportata da LockNote."
+    IDS_UPGRADE_CURRENT "Questa nota usa già questa versione di LockNote o una più recente."
+    IDS_UPGRADE_BUSY "Il file è in uso. Chiudi la nota e riprova."
+    IDS_UPGRADE_RECOVERY "È disponibile una bozza di questa nota. Apri prima la nota per ripristinare o eliminare la bozza."
+    IDS_UPGRADE_BACKUP_EXISTS "Esiste già una copia di backup. Spostala o rinominala e riprova."
+    IDS_UPGRADE_FAILED "Impossibile aggiornare la nota. Controlla il file e i permessi di scrittura."
+    IDS_UPGRADE_CHECK_FILES "Si è verificato un errore durante la sostituzione del file. Controlla il file EXE e la copia di backup (.exe.bak) prima di continuare."
     IDS_EXPORT_PLAINTEXT "Il file di testo verrà salvato senza password. Continuare?"
     IDS_MENU_HELP           "Aiuto"
 END
@@ -2037,6 +2240,7 @@ MENUITEM "Guardar\tCtrl+S", ID_FILE_SAVE
 MENUITEM "Guardar uma cópia...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Alterar a palavra-passe...", ID_FILE_CHANGEPASSWORD
+MENUITEM "Atualizar outra nota EXE…", ID_FILE_UPGRADE, GRAYED
 MENUITEM SEPARATOR
 MENUITEM "Sair", ID_APP_EXIT
 END
@@ -2130,8 +2334,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,0,0
-PRODUCTVERSION 2,3,0,0
+FILEVERSION 2,3,1,0
+PRODUCTVERSION 2,3,1,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2148,12 +2352,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.0.0"
+VALUE "FileVersion", "2.3.1.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.0.0"
+VALUE "ProductVersion", "2.3.1.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2182,6 +2386,9 @@ END
 STRINGTABLE
 BEGIN
 IDR_MAINFRAME           "LockNote 2"
+IDOK                    "OK"
+IDYES                   "&Sim"
+IDNO                    "&Não"
 IDS_INVALID_PASSWORD    "Forneceu uma palavra-passe inválida."
 IDS_PASSWORD_CHANGED    "A nova palavra-passe será aplicada ao guardar."
 IDS_SAVE_CHANGES        "Pretende guardar as suas alterações?"
@@ -2196,7 +2403,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Acerca do LockNote 2"
 IDS_VISIT_WEBSITE       "Projeto no GitHub"
 END
@@ -2286,6 +2493,31 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_CURRENT_PASSWORD "Palavra-passe atual"
     IDS_WEBSITE_FAILED "Não foi possível abrir a página do projeto."
     IDS_COMMAND_RUN "Executar"
+    IDS_NOTE_REDO "Refazer"
+    IDS_NOTE_DATE "Hora e data"
+    IDS_NOTE_WRAP "Moldar texto"
+    IDS_NOTE_GOTO "Ir para a linha…"
+    IDS_GOTO_PROMPT "Número da linha (1–%d)"
+    IDS_GOTO_ERROR "Introduza um número de linha neste intervalo."
+    IDS_GOTO_ACTION "Ir para"
+    IDS_NOTE_ZOOM_IN "Ampliar"
+    IDS_NOTE_ZOOM_OUT "Reduzir"
+    IDS_NOTE_ZOOM_RESET "Repor zoom"
+    IDS_UPGRADE_MENU "Atualizar outra nota EXE…"
+    IDS_UPGRADE_TITLE "Atualizar nota EXE"
+    IDS_UPGRADE_ACTION "Atualizar"
+    IDS_UPGRADE_INFO "O LockNote vai substituir este ficheiro EXE. Por predefinição, só será mantido o ficheiro atualizado."
+    IDS_UPGRADE_BACKUP "Manter uma cópia de segurança (.bak)"
+    IDS_UPGRADE_PROGRESS "A atualizar…"
+    IDS_UPGRADE_SUCCESS "Nota atualizada."
+    IDS_UPGRADE_BACKUP_SAVED "Nota atualizada. Cópia de segurança guardada em"
+    IDS_UPGRADE_INVALID "Este ficheiro não é uma nota EXE compatível com o LockNote."
+    IDS_UPGRADE_CURRENT "Esta nota já utiliza esta versão do LockNote ou uma mais recente."
+    IDS_UPGRADE_BUSY "O ficheiro está a ser utilizado. Feche a nota e tente novamente."
+    IDS_UPGRADE_RECOVERY "Há um rascunho desta nota por recuperar. Abra primeiro a nota para restaurar ou eliminar o rascunho."
+    IDS_UPGRADE_BACKUP_EXISTS "Já existe uma cópia de segurança. Mova-a ou mude-lhe o nome e tente novamente."
+    IDS_UPGRADE_FAILED "Não foi possível atualizar a nota. Verifique o ficheiro e as permissões de escrita."
+    IDS_UPGRADE_CHECK_FILES "Ocorreu um erro ao substituir o ficheiro. Verifique o ficheiro EXE e a cópia de segurança (.exe.bak) antes de continuar."
     IDS_EXPORT_PLAINTEXT "Este ficheiro de texto não terá palavra-passe. Continuar?"
 IDS_MENU_HELP           "Ajuda"
 END
@@ -2387,6 +2619,7 @@ MENUITEM "Zapisz\tCtrl+S", ID_FILE_SAVE
 MENUITEM "Zapisz kopię...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Zmień hasło...", ID_FILE_CHANGEPASSWORD
+MENUITEM "Zaktualizuj inną notatkę EXE…", ID_FILE_UPGRADE, GRAYED
 MENUITEM SEPARATOR
 MENUITEM "Zakończ", ID_APP_EXIT
 END
@@ -2480,8 +2713,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,0,0
-PRODUCTVERSION 2,3,0,0
+FILEVERSION 2,3,1,0
+PRODUCTVERSION 2,3,1,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2498,12 +2731,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.0.0"
+VALUE "FileVersion", "2.3.1.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.0.0"
+VALUE "ProductVersion", "2.3.1.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2532,6 +2765,9 @@ END
 STRINGTABLE
 BEGIN
 IDR_MAINFRAME           "LockNote 2"
+IDOK                    "OK"
+IDYES                   "&Tak"
+IDNO                    "&Nie"
 IDS_INVALID_PASSWORD    "Podano nieprawidłowe hasło."
 IDS_PASSWORD_CHANGED    "Nowe hasło zacznie obowiązywać po zapisaniu."
 IDS_SAVE_CHANGES        "Czy chcesz zapisać wprowadzone zmiany?"
@@ -2546,7 +2782,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "O programie LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt na GitHubie"
 END
@@ -2636,6 +2872,31 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_CURRENT_PASSWORD "Obecne hasło"
     IDS_WEBSITE_FAILED "Nie można otworzyć strony projektu."
     IDS_COMMAND_RUN "Wykonaj"
+    IDS_NOTE_REDO "Ponów"
+    IDS_NOTE_DATE "Godzina i data"
+    IDS_NOTE_WRAP "Zawijaj wiersze"
+    IDS_NOTE_GOTO "Przejdź do wiersza…"
+    IDS_GOTO_PROMPT "Numer wiersza (1–%d)"
+    IDS_GOTO_ERROR "Podaj numer wiersza z tego zakresu."
+    IDS_GOTO_ACTION "Przejdź"
+    IDS_NOTE_ZOOM_IN "Powiększ"
+    IDS_NOTE_ZOOM_OUT "Pomniejsz"
+    IDS_NOTE_ZOOM_RESET "Przywróć powiększenie"
+    IDS_UPGRADE_MENU "Zaktualizuj inną notatkę EXE…"
+    IDS_UPGRADE_TITLE "Aktualizacja notatki EXE"
+    IDS_UPGRADE_ACTION "Zaktualizuj"
+    IDS_UPGRADE_INFO "LockNote zastąpi ten plik EXE. Domyślnie pozostanie tylko zaktualizowany plik."
+    IDS_UPGRADE_BACKUP "Zachowaj kopię zapasową (.bak)"
+    IDS_UPGRADE_PROGRESS "Aktualizowanie…"
+    IDS_UPGRADE_SUCCESS "Zaktualizowano notatkę."
+    IDS_UPGRADE_BACKUP_SAVED "Zaktualizowano notatkę. Lokalizacja kopii zapasowej"
+    IDS_UPGRADE_INVALID "Ten plik nie jest notatką EXE obsługiwaną przez LockNote."
+    IDS_UPGRADE_CURRENT "Ta notatka korzysta już z tej lub nowszej wersji LockNote."
+    IDS_UPGRADE_BUSY "Plik jest używany. Zamknij notatkę i spróbuj ponownie."
+    IDS_UPGRADE_RECOVERY "Ta notatka ma wersję roboczą do odzyskania. Najpierw otwórz notatkę, aby przywrócić lub odrzucić wersję roboczą."
+    IDS_UPGRADE_BACKUP_EXISTS "Kopia zapasowa już istnieje. Przenieś ją lub zmień jej nazwę i spróbuj ponownie."
+    IDS_UPGRADE_FAILED "Nie udało się zaktualizować notatki. Sprawdź plik i uprawnienia do zapisu."
+    IDS_UPGRADE_CHECK_FILES "Wystąpił błąd podczas zastępowania pliku. Zanim przejdziesz dalej, sprawdź plik EXE i kopię zapasową (.exe.bak)."
     IDS_EXPORT_PLAINTEXT "Ten plik tekstowy nie będzie chroniony hasłem. Kontynuować?"
 IDS_MENU_HELP           "Pomoc"
 END
@@ -2737,6 +2998,7 @@ BEGIN
         MENUITEM "Spara en kopia...\tCtrl+Shift+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "Ändra lösenord...", ID_FILE_CHANGEPASSWORD
+        MENUITEM "Uppdatera en annan EXE-anteckning…", ID_FILE_UPGRADE, GRAYED
         MENUITEM SEPARATOR
         MENUITEM "Avsluta", ID_APP_EXIT
     END
@@ -2830,8 +3092,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,0,0
-PRODUCTVERSION 2,3,0,0
+FILEVERSION 2,3,1,0
+PRODUCTVERSION 2,3,1,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
     FILEFLAGS 0x1L
@@ -2848,12 +3110,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.3.0.0"
+            VALUE "FileVersion", "2.3.1.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.3.0.0"
+            VALUE "ProductVersion", "2.3.1.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -2882,6 +3144,9 @@ END
 STRINGTABLE
 BEGIN
 IDR_MAINFRAME           "LockNote 2"
+IDOK                    "OK"
+IDYES                   "&Ja"
+IDNO                    "&Nej"
 IDS_INVALID_PASSWORD    "Du angav ett ogiltigt lösenord."
 IDS_PASSWORD_CHANGED    "Det nya lösenordet gäller när du sparar."
 IDS_SAVE_CHANGES        "Vill du spara dina ändringar?"
@@ -2896,7 +3161,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Om LockNote 2"
 IDS_VISIT_WEBSITE       "Projekt på GitHub"
 END
@@ -2986,6 +3251,31 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_CURRENT_PASSWORD "Nuvarande lösenord"
     IDS_WEBSITE_FAILED "Det gick inte att öppna projektsidan."
     IDS_COMMAND_RUN "Kör"
+    IDS_NOTE_REDO "Gör om"
+    IDS_NOTE_DATE "Tid och datum"
+    IDS_NOTE_WRAP "Automatiskt radbyte"
+    IDS_NOTE_GOTO "Gå till rad…"
+    IDS_GOTO_PROMPT "Radnummer (1–%d)"
+    IDS_GOTO_ERROR "Ange ett radnummer i intervallet."
+    IDS_GOTO_ACTION "Gå till"
+    IDS_NOTE_ZOOM_IN "Zooma in"
+    IDS_NOTE_ZOOM_OUT "Zooma ut"
+    IDS_NOTE_ZOOM_RESET "Återställ zoom"
+    IDS_UPGRADE_MENU "Uppdatera en annan EXE-anteckning…"
+    IDS_UPGRADE_TITLE "Uppdatera EXE-anteckning"
+    IDS_UPGRADE_ACTION "Uppdatera"
+    IDS_UPGRADE_INFO "LockNote ersätter den här EXE-filen. Som standard sparas bara den uppdaterade filen."
+    IDS_UPGRADE_BACKUP "Behåll en säkerhetskopia (.bak)"
+    IDS_UPGRADE_PROGRESS "Uppdaterar…"
+    IDS_UPGRADE_SUCCESS "Anteckningen har uppdaterats."
+    IDS_UPGRADE_BACKUP_SAVED "Anteckningen har uppdaterats. Säkerhetskopian har sparats i"
+    IDS_UPGRADE_INVALID "Filen är inte en EXE-anteckning som stöds av LockNote."
+    IDS_UPGRADE_CURRENT "Anteckningen använder redan den här versionen av LockNote eller en nyare version."
+    IDS_UPGRADE_BUSY "Filen används. Stäng anteckningen och försök igen."
+    IDS_UPGRADE_RECOVERY "Det finns ett utkast att återställa. Öppna först anteckningen för att återställa eller ta bort utkastet."
+    IDS_UPGRADE_BACKUP_EXISTS "Det finns redan en säkerhetskopia. Flytta den eller byt namn på den och försök igen."
+    IDS_UPGRADE_FAILED "Det gick inte att uppdatera anteckningen. Kontrollera filen och dina skrivrättigheter."
+    IDS_UPGRADE_CHECK_FILES "Ett fel uppstod när filen skulle ersättas. Kontrollera EXE-filen och säkerhetskopian (.exe.bak) innan du fortsätter."
     IDS_EXPORT_PLAINTEXT "Textfilen sparas utan lösenord. Fortsätta?"
 IDS_MENU_HELP           "Hjälp"
 END
@@ -3087,6 +3377,7 @@ MENUITEM "Сохранить\tCtrl+S", ID_FILE_SAVE
 MENUITEM "Сохранить копию...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Изменить пароль...", ID_FILE_CHANGEPASSWORD
+MENUITEM "Обновить другую заметку EXE…", ID_FILE_UPGRADE, GRAYED
 MENUITEM SEPARATOR
 MENUITEM "Выход", ID_APP_EXIT
 END
@@ -3180,8 +3471,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,3,0,0
-PRODUCTVERSION 2,3,0,0
+FILEVERSION 2,3,1,0
+PRODUCTVERSION 2,3,1,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -3198,12 +3489,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.3.0.0"
+VALUE "FileVersion", "2.3.1.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.3.0.0"
+VALUE "ProductVersion", "2.3.1.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -3232,6 +3523,9 @@ END
 STRINGTABLE
 BEGIN
 IDR_MAINFRAME           "LockNote 2"
+IDOK                    "ОК"
+IDYES                   "&Да"
+IDNO                    "&Нет"
 IDS_INVALID_PASSWORD    "Вы ввели неверный пароль."
 IDS_PASSWORD_CHANGED    "Новый пароль вступит в силу после сохранения."
 IDS_SAVE_CHANGES        "Сохранить изменения?"
@@ -3246,7 +3540,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.1 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
 IDS_VISIT_WEBSITE       "Проект на GitHub"
 END
@@ -3336,6 +3630,31 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_CURRENT_PASSWORD "Текущий пароль"
     IDS_WEBSITE_FAILED "Не удалось открыть страницу проекта."
     IDS_COMMAND_RUN "Выполнить"
+    IDS_NOTE_REDO "Повторить"
+    IDS_NOTE_DATE "Время и дата"
+    IDS_NOTE_WRAP "Перенос по словам"
+    IDS_NOTE_GOTO "Перейти к строке…"
+    IDS_GOTO_PROMPT "Номер строки (1–%d)"
+    IDS_GOTO_ERROR "Укажите строку в этом диапазоне."
+    IDS_GOTO_ACTION "Перейти"
+    IDS_NOTE_ZOOM_IN "Увеличить"
+    IDS_NOTE_ZOOM_OUT "Уменьшить"
+    IDS_NOTE_ZOOM_RESET "Сбросить масштаб"
+    IDS_UPGRADE_MENU "Обновить другую заметку EXE…"
+    IDS_UPGRADE_TITLE "Обновление заметки EXE"
+    IDS_UPGRADE_ACTION "Обновить"
+    IDS_UPGRADE_INFO "LockNote заменит этот EXE. По умолчанию останется только обновлённый файл."
+    IDS_UPGRADE_BACKUP "Оставить резервную копию (.bak)"
+    IDS_UPGRADE_PROGRESS "Обновление…"
+    IDS_UPGRADE_SUCCESS "Заметка обновлена."
+    IDS_UPGRADE_BACKUP_SAVED "Заметка обновлена. Резервная копия сохранена в файле"
+    IDS_UPGRADE_INVALID "Этот файл не является поддерживаемой EXE-заметкой LockNote."
+    IDS_UPGRADE_CURRENT "Заметка уже использует эту или более новую версию LockNote."
+    IDS_UPGRADE_BUSY "Файл занят. Закройте заметку и повторите попытку."
+    IDS_UPGRADE_RECOVERY "У заметки есть несохранённый черновик. Сначала откройте заметку и восстановите или удалите черновик."
+    IDS_UPGRADE_BACKUP_EXISTS "Резервная копия уже существует. Переместите или переименуйте её и повторите попытку."
+    IDS_UPGRADE_FAILED "Не удалось обновить заметку. Проверьте файл и права на запись."
+    IDS_UPGRADE_CHECK_FILES "Ошибка при замене файла. Прежде чем продолжить, проверьте EXE и резервную копию (.exe.bak)."
     IDS_EXPORT_PLAINTEXT "Текстовый файл будет сохранён без пароля. Продолжить?"
 IDS_MENU_HELP           "Справка"
 END
