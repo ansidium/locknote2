@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 - 2026-12-28
+
+- Save an encrypted note inside its EXE with Ctrl+S or on close. A verified sibling file replaces the original. Failed writes leave the editor open.
+- Open separate encrypted `.ln2` notes or save a copy. Plaintext exports require confirmation.
+- Toggle local Markdown preview with Ctrl+E. Use Ctrl+B and Ctrl+I for emphasis. Import UTF-8, BOM-marked UTF-16 and legacy Windows text.
+- Updated the title bar, light and dark themes, keyboard commands, search and password prompts. Fixed Unicode selection and replacement.
+- Bounded undo history, removed obsolete dialogs and bitmap resources, and refreshed x86 and x64 packaging and tests.
+- Builds are unsigned. Keep earlier EXE notes when updating. A forced exit can leave the prior file in an adjacent temporary copy.
+
 ## 2.1.1 - 2026-02-14
 
 ### Security
