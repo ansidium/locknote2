@@ -80,11 +80,10 @@
 #define IDS_DOCUMENT_CHANGED            272
 #define IDS_EXPORT_PLAINTEXT            273
 #define IDS_PASSWORD_HIDE                274
-#define IDC_NOTE_EDITOR                  1016
-#define IDC_MARKDOWN_PREVIEW             1017
-#define IDS_MARKDOWN_PREVIEW             276
-#define IDS_MARKDOWN_FAILED              277
 #define IDS_ABOUT_FORK                   275
+#define IDS_RECOVER_DRAFT                276
+#define IDS_DRAFT_CONFLICT               277
+#define IDS_DRAFT_ERROR                  278
 #define IDC_PASSWORD2                   1000
 #define IDC_PASSWORD1                   1002
 #define IDC_INFOTEXT                    1003
@@ -100,6 +99,7 @@
 #define IDC_COMMAND_PALETTE_STATUS      1013
 #define IDC_FIND_PANEL_STATUS           1014
 #define IDC_PASSWORD_SHOW2              1015
+#define IDC_NOTE_EDITOR                 1016
 #define ID_FONT_ARIAL                   32586
 #define ID_FONT_COURIER_NEW             32587
 #define ID_FONT_LUCIDA_CONSOLE          32588
@@ -131,7 +131,6 @@
 #define ID_THEME_DARK                   32800
 #define ID_EDIT_FINDPREVIOUS            32801
 #define ID_EDIT_REPLACE_PANEL           32802
-#define ID_VIEW_MARKDOWN                32804
 #define ID_MARKDOWN_BOLD                32805
 #define ID_MARKDOWN_ITALIC              32806
 #define ID_VIEW_COMMAND_PALETTE         32803
@@ -148,9 +147,9 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        278
+#define _APS_NEXT_RESOURCE_VALUE        279
 #define _APS_NEXT_COMMAND_VALUE         32807
-#define _APS_NEXT_CONTROL_VALUE         1018
+#define _APS_NEXT_CONTROL_VALUE         1017
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

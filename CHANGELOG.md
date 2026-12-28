@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 - Unreleased
+
+- Edit Markdown in a single window. The caret and selection reveal the source punctuation. Ctrl+B and Ctrl+I still wrap the selection. The MD button and Ctrl+E preview are retired.
+- Recover unsaved edits after reopening a protected EXE or `.ln2`. Encrypted drafts are written beside the note in the background. The first protected save is required.
+- Preserve the original document during recovery, keep conflicting drafts intact and verify temporary files before replacement. Added process-termination tests on both Windows architectures.
+
 ## 2.2.0 - 2026-12-28
 
 - Save an encrypted note inside its EXE with Ctrl+S or on close. A verified sibling file replaces the original. Failed writes leave the editor open.

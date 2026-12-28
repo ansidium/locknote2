@@ -472,11 +472,25 @@ namespace
 	}
 }
 
+#include "markdown_ranges.h"
+#include "recovery_draft.h"
+
 int RunAesTests();
 
 int main()
 {
 	int failures = RunAesTests();
+	TestMarkdownRanges(failures);
+	TestRecoveryDraft(failures);
+	for (std::string_view saved : { "a\rb\rc\rd", "a\r\nb\nc\rd", "a\nb\nc\nd", "a\r\nb\r\nc\r\nd" })
+	{
+		std::string normalized = "a\r\nb\r\nc\r\nd";
+		LockNote::Text::LineEndings(saved).restore(normalized);
+		Expect(normalized == saved &&
+			LockNote::Text::LineEndings(saved).fits(L"a\rb\rc\rd", saved.size()) &&
+			!LockNote::Text::LineEndings(saved).fits(L"a\rb\rc\rd", saved.size() - 1),
+			"Editor round-trip and size limit respect original line endings", failures);
+	}
 	TestPlainTextImport(failures);
 #ifndef _DEBUG
 	// Produced with the Release AESLayer from steganos-oss/locknote2@4d5aef9.

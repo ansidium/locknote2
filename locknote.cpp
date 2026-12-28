@@ -158,6 +158,9 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	std::string password;
 	CMainFrame wndMain;
 	wndMain.m_documentPath = documentPath;
+	wndMain.m_modulePath = szModulePath;
+	wndMain.m_moduleVersion = Utils::ReadFileVersion(szModulePath);
+	const auto sourceVersion = documentPath.empty() ? wndMain.m_moduleVersion : Utils::ReadFileVersion(documentPath);
 
 	// Use the saved presentation settings for the very first visible dialog.
 	int parsedValue = 0;
@@ -206,8 +209,6 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 
 	wndMain.m_password = std::move(password);
 	wndMain.m_text = std::move(text);
-	wndMain.m_modulePath = szModulePath;
-	wndMain.m_moduleVersion = Utils::ReadFileVersion(szModulePath);
 
 	// get window sizes from resource
 	std::string strSizeX;
@@ -255,6 +256,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		wndMain.SetKdfMode(Utils::TryParseInt(kdfMode, parsedValue) ? parsedValue : static_cast<int>(AESLayer::KdfMode::Scrypt));
 	}
 
+	if (!wndMain.PrepareRecovery(sourceVersion)) return 0;
 	wndMain.PrepareInitialWindowSizeForCreate();
 	RECT initialWindowRect{ 0, 0, wndMain.m_nWindowSizeX, wndMain.m_nWindowSizeY };
 
@@ -298,7 +300,9 @@ int WINAPI _tWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPTSTR l
 		return 1;
 	}
 
-	int nRet = Run(lpstrCmdLine, nCmdShow);
+	HMODULE richEdit = ::LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+	const int nRet = richEdit ? Run(lpstrCmdLine, nCmdShow) : 1;
+	if (richEdit) ::FreeLibrary(richEdit);
 
 	_Module.Term();
 	::CoUninitialize();

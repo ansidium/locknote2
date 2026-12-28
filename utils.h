@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "FileVersion.h"
 #include "utf8unicode.h"
 #include "src/LockNote.Core/LockNoteCore.h"
 
@@ -269,32 +270,6 @@ namespace Utils
 		auto result = LockNote::Core::CryptoService::DecryptFromHex(encrypted, password);
 		text = std::move(result.value);
 		return result.succeeded;
-	}
-
-	struct FileVersion
-	{
-		DWORD volume, indexHigh, indexLow, sizeHigh, sizeLow, timeHigh, timeLow;
-		bool operator==(const FileVersion&) const = default;
-	};
-
-	inline std::optional<FileVersion> ReadFileVersion(const std::wstring& path)
-	{
-		const HANDLE file = ::CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-			FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-			OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-		if (file == INVALID_HANDLE_VALUE)
-		{
-			return std::nullopt;
-		}
-		BY_HANDLE_FILE_INFORMATION info{};
-		const BOOL ok = ::GetFileInformationByHandle(file, &info);
-		::CloseHandle(file);
-		if (!ok || (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)))
-		{
-			return std::nullopt;
-		}
-		return FileVersion{ info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow,
-			info.nFileSizeHigh, info.nFileSizeLow, info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime };
 	}
 
 	// The first successful save retires the image Windows still maps for

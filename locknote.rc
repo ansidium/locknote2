@@ -48,7 +48,6 @@ BEGIN
     "Z",            ID_EDIT_UNDO,           VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
     "H",            ID_EDIT_REPLACE_PANEL,        VIRTKEY, CONTROL, NOINVERT
-    "E",            ID_VIEW_MARKDOWN,       VIRTKEY, CONTROL, NOINVERT
     "B",            ID_MARKDOWN_BOLD,       VIRTKEY, CONTROL, NOINVERT
     "I",            ID_MARKDOWN_ITALIC,     VIRTKEY, CONTROL, NOINVERT
     "P",            ID_VIEW_COMMAND_PALETTE,      VIRTKEY, CONTROL, SHIFT, NOINVERT
@@ -231,7 +230,7 @@ BEGIN
     IDS_CANT_CONVERT        "„%s“ wurde übersprungen. LockNote kann nur aus .txt- und .md-Dateien verschlüsselte EXE-Kopien erstellen."
     IDS_ASK_CONVERT_FILES   "Für jede .txt- oder .md-Datei eine verschlüsselte EXE-Kopie erstellen?\n\nDie Kopie wird im selben Ordner gespeichert. Das Original bleibt unverändert."
     IDS_TEXT_IS_ENCRYPTED   "Das Dokument enthält keinen Text und wird nicht verschlüsselt gespeichert."
-    IDS_WELCOME             "Schreiben Sie Ihre Notiz\r\nStrg+S speichert sie in dieser EXE"
+    IDS_WELCOME             "Schreiben Sie Ihre Notiz\r\nMarkdown wird beim Tippen formatiert. Strg+S speichert die Notiz in dieser EXE."
     IDS_PASSWORD            "Passwort:"
     IDS_PASSWORD_REPEAT     "Passwort wiederholen:"
     IDS_CANCEL              "&Abbrechen"
@@ -239,7 +238,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
     IDS_ABOUT_TITLE         "Über LockNote 2"
     IDS_VISIT_WEBSITE       "Website &besuchen..."
 END
@@ -307,8 +306,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Ersetzungstext"
     IDS_PASSWORD_HIDE "Passwort ausblenden"
     IDS_ABOUT_FORK "Unabhängige Version von Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Markdown-Vorschau\tStrg+E"
-    IDS_MARKDOWN_FAILED "Vorschau nicht verfügbar. Der Quelltext bleibt unverändert."
     IDS_PASSWORD_SHOW "Passwort anzeigen"
     IDS_PASSWORD_CAPS_LOCK "Feststelltaste ist aktiviert"
     IDS_PASSWORD_READY "Passwörter stimmen überein"
@@ -322,6 +319,9 @@ BEGIN
     IDS_SAVE_FAILED "Speichern fehlgeschlagen. Prüfen Sie den Schreibzugriff oder speichern Sie eine Kopie."
     IDS_OPEN_FAILED "Die Datei konnte nicht geöffnet werden. Prüfen Sie Datei und Passwort."
     IDS_DOCUMENT_CHANGED "Die Datei wurde außerhalb des Editors geändert. Speichern Sie eine Kopie."
+    IDS_RECOVER_DRAFT "Ungespeicherten Entwurf wiederherstellen?\n\nJa – Entwurf bearbeiten. Die Notiz ändert sich erst beim Speichern.\nNein – Entwurf löschen und die gespeicherte Notiz öffnen.\nAbbrechen – Beenden und den Entwurf behalten."
+    IDS_DRAFT_CONFLICT "Der Entwurf ist nicht lesbar oder gehört zu einer anderen Version der Notiz.\n\nDie gespeicherte Notiz ist geöffnet. Der Entwurf bleibt erhalten. Die Wiederherstellung ist deaktiviert."
+    IDS_DRAFT_ERROR "Der Entwurf konnte nicht gespeichert werden. Speichern Sie die Notiz mit Strg+S."
     IDS_EXPORT_PLAINTEXT "Diese Textdatei wird ohne Passwort gespeichert. Fortfahren?"
     IDS_MENU_HELP           "&Hilfe"
 END
@@ -518,8 +518,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 2,2,0,0
- PRODUCTVERSION 2,2,0,0
+ FILEVERSION 2,3,0,0
+ PRODUCTVERSION 2,3,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -536,12 +536,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.2.0.0"
+            VALUE "FileVersion", "2.3.0.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.2.0.0"
+            VALUE "ProductVersion", "2.3.0.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -576,7 +576,7 @@ BEGIN
     IDS_CANT_CONVERT        "Skipped “%s”. LockNote can only create encrypted EXE copies of .txt and .md files."
     IDS_ASK_CONVERT_FILES   "Create an encrypted EXE copy of each .txt or .md file?\n\nEach copy will be saved alongside the original. The original files will stay unchanged."
     IDS_TEXT_IS_ENCRYPTED   "There is no text in the exported document.\nThe document will not be encrypted."
-    IDS_WELCOME             "Start writing\r\nCtrl+S saves your note inside this EXE"
+    IDS_WELCOME             "Start writing\r\nMarkdown formats as you type. Ctrl+S saves your note inside this EXE."
     IDS_PASSWORD            "Password:"
     IDS_PASSWORD_REPEAT     "Repeat password:"
     IDS_CANCEL              "&Cancel"
@@ -584,7 +584,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "About LockNote 2"
     IDS_VISIT_WEBSITE       "&Visit website..."
 END
@@ -652,8 +652,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Replacement text"
     IDS_PASSWORD_HIDE "Hide password"
     IDS_ABOUT_FORK "Independent fork of Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Markdown preview\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Preview unavailable. Your source text is unchanged."
     IDS_PASSWORD_SHOW "Show password"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock is on"
     IDS_PASSWORD_READY "Passwords match"
@@ -667,6 +665,9 @@ BEGIN
     IDS_SAVE_FAILED "Could not save. Check write access or save a copy."
     IDS_OPEN_FAILED "Could not open the note. Check the file and password."
     IDS_DOCUMENT_CHANGED "The file changed on disk. Save a copy to keep your edits."
+    IDS_RECOVER_DRAFT "Restore the unsaved draft?\n\nYes – Edit the draft. The saved note stays unchanged until you save.\nNo – Delete the draft and open the saved note.\nCancel – Exit and keep the draft."
+    IDS_DRAFT_CONFLICT "The draft could not be read or belongs to a different version of this note.\n\nThe saved note is open. The draft has been kept and recovery is disabled."
+    IDS_DRAFT_ERROR "Could not write the draft. Press Ctrl+S to save the note manually."
     IDS_EXPORT_PLAINTEXT "This text file will have no password. Continue?"
     IDS_MENU_HELP           "&Help"
 END
@@ -871,7 +872,7 @@ BEGIN
     IDS_CANT_CONVERT        "« %s » a été ignoré. LockNote ne peut créer de copies EXE chiffrées qu’à partir de fichiers .txt ou .md."
     IDS_ASK_CONVERT_FILES   "Créer une copie EXE chiffrée de chaque fichier .txt ou .md ?\n\nChaque copie sera enregistrée dans le même dossier que l’original. Les originaux resteront intacts."
     IDS_TEXT_IS_ENCRYPTED   "Il n'y a pas de texte dans le document exporté.\nLe document ne sera pas encrypté."
-    IDS_WELCOME             "Commencez à écrire\r\nCtrl+S enregistre la note dans cet EXE"
+    IDS_WELCOME             "Commencez à écrire\r\nLe formatage Markdown apparaît pendant la saisie. Ctrl+S enregistre la note dans cet EXE."
     IDS_PASSWORD            "Mot de passe :"
     IDS_PASSWORD_REPEAT     "Répétez le mot de passe :"
     IDS_CANCEL              "&Annuler"
@@ -879,7 +880,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "À propos de LockNote 2"
     IDS_VISIT_WEBSITE       "&Visiter le site Internet..."
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
@@ -947,8 +948,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Texte de remplacement"
     IDS_PASSWORD_HIDE "Masquer le mot de passe"
     IDS_ABOUT_FORK "Version indépendante de Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Aperçu Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Aperçu indisponible. Le texte reste intact."
     IDS_PASSWORD_SHOW "Afficher le mot de passe"
     IDS_PASSWORD_CAPS_LOCK "Verr. maj. activé"
     IDS_PASSWORD_READY "Mots de passe identiques"
@@ -962,6 +961,9 @@ BEGIN
     IDS_SAVE_FAILED "Échec de l’enregistrement. Vérifiez les droits ou enregistrez une copie."
     IDS_OPEN_FAILED "Ouverture impossible. Vérifiez le fichier et le mot de passe."
     IDS_DOCUMENT_CHANGED "Le fichier a changé sur le disque. Enregistrez une copie."
+    IDS_RECOVER_DRAFT "Restaurer le brouillon non enregistré ?\n\nOui – Modifier le brouillon. La note ne changera qu’à l’enregistrement.\nNon – Supprimer le brouillon et ouvrir la note enregistrée.\nAnnuler – Quitter en conservant le brouillon."
+    IDS_DRAFT_CONFLICT "Le brouillon est illisible ou correspond à une autre version de la note.\n\nLa note enregistrée est ouverte. Le brouillon est conservé et la récupération est désactivée."
+    IDS_DRAFT_ERROR "Impossible d’enregistrer le brouillon. Appuyez sur Ctrl+S pour enregistrer la note manuellement."
     IDS_EXPORT_PLAINTEXT "Ce fichier texte sera enregistré sans mot de passe. Continuer ?"
     IDS_MENU_HELP           "&Aide"
 END
@@ -1166,7 +1168,7 @@ BEGIN
     IDS_CANT_CONVERT        "‘%s’ is overgeslagen. LockNote kan alleen van .txt- en .md-bestanden een versleutelde EXE-kopie maken."
     IDS_ASK_CONVERT_FILES   "Van elk .txt- of .md-bestand een versleutelde EXE-kopie maken?\n\nElke kopie komt in dezelfde map als het origineel. De originele bestanden blijven ongewijzigd."
     IDS_TEXT_IS_ENCRYPTED   "Er is geen tekst in het bestand.\nHet document zal niet worden versleuteld."
-    IDS_WELCOME             "Begin met schrijven\r\nCtrl+S bewaart de notitie in dit EXE-bestand"
+    IDS_WELCOME             "Begin met schrijven\r\nMarkdown wordt opgemaakt terwijl u typt. Ctrl+S slaat de notitie op in dit EXE-bestand."
     IDS_PASSWORD            "Wachtwoord:"
     IDS_PASSWORD_REPEAT     "Herhaal wachtwoord:"
     IDS_CANCEL              "&Annuleren"
@@ -1174,7 +1176,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Over LockNote 2"
     IDS_VISIT_WEBSITE       "&Bezoek Website..."
 END
@@ -1242,8 +1244,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Vervangingstekst"
     IDS_PASSWORD_HIDE "Wachtwoord verbergen"
     IDS_ABOUT_FORK "Onafhankelijke versie van Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Markdown-voorbeeld\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Voorbeeld niet beschikbaar. De tekst is ongewijzigd."
     IDS_PASSWORD_SHOW "Wachtwoord tonen"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock staat aan"
     IDS_PASSWORD_READY "Wachtwoorden komen overeen"
@@ -1257,6 +1257,9 @@ BEGIN
     IDS_SAVE_FAILED "Opslaan mislukt. Controleer de schrijfrechten of sla een kopie op."
     IDS_OPEN_FAILED "Openen mislukt. Controleer het bestand en het wachtwoord."
     IDS_DOCUMENT_CHANGED "Het bestand op schijf is gewijzigd. Sla een kopie op."
+    IDS_RECOVER_DRAFT "Niet-opgeslagen concept herstellen?\n\nJa – Het concept bewerken. De notitie verandert pas als u opslaat.\nNee – Het concept verwijderen en de opgeslagen notitie openen.\nAnnuleren – Afsluiten en het concept bewaren."
+    IDS_DRAFT_CONFLICT "Het concept is onleesbaar of hoort bij een andere versie van de notitie.\n\nDe opgeslagen notitie is geopend. Het concept blijft bewaard en herstel is uitgeschakeld."
+    IDS_DRAFT_ERROR "Het concept kon niet worden opgeslagen. Druk op Ctrl+S om de notitie handmatig op te slaan."
     IDS_EXPORT_PLAINTEXT "Dit tekstbestand krijgt geen wachtwoord. Doorgaan?"
     IDS_MENU_HELP           "&Help"
 END
@@ -1461,7 +1464,7 @@ BEGIN
     IDS_CANT_CONVERT        "Se ha omitido «%s». LockNote solo puede crear copias EXE cifradas de archivos .txt y .md."
     IDS_ASK_CONVERT_FILES   "¿Crear una copia EXE cifrada de cada archivo .txt o .md?\n\nCada copia se guardará en la misma carpeta que el original. Los archivos originales no se modificarán."
     IDS_TEXT_IS_ENCRYPTED   "El documento exportado no contiene texto.\nEl documento no se codificará."
-    IDS_WELCOME             "Empieza a escribir\r\nCtrl+S guarda la nota en este EXE"
+    IDS_WELCOME             "Empieza a escribir\r\nEl formato Markdown se aplica al escribir. Ctrl+S guarda la nota en este EXE."
     IDS_PASSWORD            "Contraseña:"
     IDS_PASSWORD_REPEAT     "Repita la contraseña:"
     IDS_CANCEL              "&Cancelar"
@@ -1469,7 +1472,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Acerca de LockNote 2"
     IDS_VISIT_WEBSITE       "&Visite el sitio Web..."
 END
@@ -1537,8 +1540,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Texto de reemplazo"
     IDS_PASSWORD_HIDE "Ocultar contraseña"
     IDS_ABOUT_FORK "Versión independiente de Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Vista previa de Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Vista previa no disponible. El texto sigue intacto."
     IDS_PASSWORD_SHOW "Mostrar contraseña"
     IDS_PASSWORD_CAPS_LOCK "Bloq Mayús activado"
     IDS_PASSWORD_READY "Las contraseñas coinciden"
@@ -1552,6 +1553,9 @@ BEGIN
     IDS_SAVE_FAILED "No se pudo guardar. Compruebe los permisos o guarde una copia."
     IDS_OPEN_FAILED "No se pudo abrir la nota. Compruebe el archivo y la contraseña."
     IDS_DOCUMENT_CHANGED "El archivo ha cambiado en el disco. Guarde una copia."
+    IDS_RECOVER_DRAFT "¿Restaurar el borrador sin guardar?\n\nSí – Editar el borrador. La nota solo cambiará al guardar.\nNo – Eliminar el borrador y abrir la nota guardada.\nCancelar – Salir y conservar el borrador."
+    IDS_DRAFT_CONFLICT "No se pudo leer el borrador o corresponde a otra versión de la nota.\n\nSe ha abierto la nota guardada. Se ha conservado el borrador y se ha desactivado la recuperación."
+    IDS_DRAFT_ERROR "No se pudo guardar el borrador. Pulsa Ctrl+S para guardar la nota manualmente."
     IDS_EXPORT_PLAINTEXT "El archivo de texto se guardará sin contraseña. ¿Continuar?"
     IDS_MENU_HELP           "Ay&uda"
 END
@@ -1746,8 +1750,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -1764,12 +1768,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.2.0.0"
+VALUE "FileVersion", "2.3.0.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.2.0.0"
+VALUE "ProductVersion", "2.3.0.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -1804,7 +1808,7 @@ BEGIN
     IDS_CANT_CONVERT        "Il file «%s» è stato ignorato. LockNote può creare copie EXE cifrate solo di file .txt e .md."
     IDS_ASK_CONVERT_FILES   "Creare una copia EXE cifrata di ogni file .txt o .md?\n\nOgni copia verrà salvata nella stessa cartella del file originale. Gli originali rimarranno invariati."
     IDS_TEXT_IS_ENCRYPTED   "Non c'è testo nel documento esportato. \nIl documento non viene crittografato."
-    IDS_WELCOME             "Inizia a scrivere\r\nCtrl+S salva la nota in questo EXE"
+    IDS_WELCOME             "Inizia a scrivere\r\nLa formattazione Markdown appare mentre scrivi. Ctrl+S salva la nota in questo EXE."
     IDS_PASSWORD            "Password:"
     IDS_PASSWORD_REPEAT     "Ripetere la password:"
     IDS_CANCEL              "&Annulla"
@@ -1812,7 +1816,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+    IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
     IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
     IDS_VISIT_WEBSITE       "&Visita il sito web..."
 END
@@ -1880,8 +1884,6 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Testo sostitutivo"
     IDS_PASSWORD_HIDE "Nascondi password"
     IDS_ABOUT_FORK "Versione indipendente di Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Anteprima Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Anteprima non disponibile. Il testo resta invariato."
     IDS_PASSWORD_SHOW "Mostra password"
     IDS_PASSWORD_CAPS_LOCK "Bloc Maiusc attivo"
     IDS_PASSWORD_READY "Le password coincidono"
@@ -1895,6 +1897,9 @@ BEGIN
     IDS_SAVE_FAILED "Salvataggio non riuscito. Controlla i permessi o salva una copia."
     IDS_OPEN_FAILED "Impossibile aprire la nota. Controlla il file e la password."
     IDS_DOCUMENT_CHANGED "Il file su disco è cambiato. Salva una copia."
+    IDS_RECOVER_DRAFT "Ripristinare la bozza non salvata?\n\nSì – Modifica la bozza. La nota cambierà solo al salvataggio.\nNo – Elimina la bozza e apri la nota salvata.\nAnnulla – Esci e conserva la bozza."
+    IDS_DRAFT_CONFLICT "La bozza è illeggibile o appartiene a un’altra versione della nota.\n\nLa nota salvata è aperta. La bozza è stata conservata e il ripristino è disattivato."
+    IDS_DRAFT_ERROR "Impossibile salvare la bozza. Premi Ctrl+S per salvare la nota manualmente."
     IDS_EXPORT_PLAINTEXT "Il file di testo verrà salvato senza password. Continuare?"
     IDS_MENU_HELP           "Aiuto"
 END
@@ -2089,8 +2094,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2107,12 +2112,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.2.0.0"
+VALUE "FileVersion", "2.3.0.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.2.0.0"
+VALUE "ProductVersion", "2.3.0.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2147,7 +2152,7 @@ IDS_SAVE_CHANGES        "Pretende guardar as suas alterações?"
 IDS_CANT_CONVERT        "O ficheiro «%s» foi ignorado. O LockNote só pode criar cópias EXE encriptadas de ficheiros .txt e .md."
 IDS_ASK_CONVERT_FILES   "Criar uma cópia EXE encriptada de cada ficheiro .txt ou .md?\n\nCada cópia será guardada na mesma pasta do original. Os ficheiros originais não serão alterados."
 IDS_TEXT_IS_ENCRYPTED   "Não existe texto no documento exportado.\nO documento não será encriptado."
-IDS_WELCOME             "Comece a escrever\r\nCtrl+S guarda a nota neste EXE"
+IDS_WELCOME             "Comece a escrever\r\nA formatação Markdown aparece enquanto escreve. Ctrl+S guarda a nota neste EXE."
 IDS_PASSWORD            "Palavra-passe:"
 IDS_PASSWORD_REPEAT     "Repetir a palavra-passe:"
 IDS_CANCEL              "&Cancelar"
@@ -2155,7 +2160,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Acerca do LockNote 2"
 IDS_VISIT_WEBSITE       "&Visitar o sítio Web..."
 END
@@ -2223,8 +2228,6 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_REPLACE_INPUT_TOOLTIP "Texto de substituição"
     IDS_PASSWORD_HIDE "Ocultar palavra-passe"
     IDS_ABOUT_FORK "Versão independente do Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Pré-visualização de Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Pré-visualização indisponível. O texto não foi alterado."
     IDS_PASSWORD_SHOW "Mostrar palavra-passe"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock ativo"
     IDS_PASSWORD_READY "Palavras-passe coincidem"
@@ -2238,6 +2241,9 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_SAVE_FAILED "Não foi possível guardar. Verifique as permissões ou guarde uma cópia."
     IDS_OPEN_FAILED "Não foi possível abrir a nota. Verifique o ficheiro e a palavra-passe."
     IDS_DOCUMENT_CHANGED "O ficheiro foi alterado no disco. Guarde uma cópia."
+    IDS_RECOVER_DRAFT "Recuperar o rascunho não guardado?\n\nSim – Editar o rascunho. A nota só será alterada quando a guardar.\nNão – Eliminar o rascunho e abrir a nota guardada.\nCancelar – Sair e manter o rascunho."
+    IDS_DRAFT_CONFLICT "Não foi possível ler o rascunho ou este pertence a outra versão da nota.\n\nA nota guardada está aberta. O rascunho foi mantido e a recuperação está desativada."
+    IDS_DRAFT_ERROR "Não foi possível guardar o rascunho. Prima Ctrl+S para guardar a nota manualmente."
     IDS_EXPORT_PLAINTEXT "Este ficheiro de texto não terá palavra-passe. Continuar?"
 IDS_MENU_HELP           "Ajuda"
 END
@@ -2432,8 +2438,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -2450,12 +2456,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.2.0.0"
+VALUE "FileVersion", "2.3.0.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.2.0.0"
+VALUE "ProductVersion", "2.3.0.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -2490,7 +2496,7 @@ IDS_SAVE_CHANGES        "Czy chcesz zapisać wprowadzone zmiany?"
 IDS_CANT_CONVERT        "Pominięto plik „%s”. LockNote może tworzyć zaszyfrowane kopie EXE tylko z plików .txt i .md."
 IDS_ASK_CONVERT_FILES   "Utworzyć zaszyfrowaną kopię EXE każdego pliku .txt lub .md?\n\nKażda kopia zostanie zapisana w folderze oryginału. Oryginały pozostaną bez zmian."
 IDS_TEXT_IS_ENCRYPTED   "W wyeksportowanym dokumencie nie ma tekstu. Dokument nie zostanie zaszyfrowany."
-IDS_WELCOME             "Zacznij pisać\r\nCtrl+S zapisuje notatkę w tym pliku EXE"
+IDS_WELCOME             "Zacznij pisać\r\nFormatowanie Markdown widać podczas pisania. Ctrl+S zapisuje notatkę w tym pliku EXE."
 IDS_PASSWORD            "Hasło:"
 IDS_PASSWORD_REPEAT     "Powtórz hasło:"
 IDS_CANCEL              "&Anuluj"
@@ -2498,7 +2504,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "O programie LockNote 2"
 IDS_VISIT_WEBSITE       "Odwiedź stronę..."
 END
@@ -2566,8 +2572,6 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_REPLACE_INPUT_TOOLTIP "Tekst zamiany"
     IDS_PASSWORD_HIDE "Ukryj hasło"
     IDS_ABOUT_FORK "Niezależna wersja Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Podgląd Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Podgląd niedostępny. Tekst pozostaje bez zmian."
     IDS_PASSWORD_SHOW "Pokaż hasło"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock jest włączony"
     IDS_PASSWORD_READY "Hasła są zgodne"
@@ -2581,6 +2585,9 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_SAVE_FAILED "Nie udało się zapisać. Sprawdź uprawnienia lub zapisz kopię."
     IDS_OPEN_FAILED "Nie udało się otworzyć notatki. Sprawdź plik i hasło."
     IDS_DOCUMENT_CHANGED "Plik na dysku uległ zmianie. Zapisz kopię."
+    IDS_RECOVER_DRAFT "Przywrócić niezapisany szkic?\n\nTak – Edytuj szkic. Notatka zmieni się dopiero po zapisaniu.\nNie – Usuń szkic i otwórz zapisaną notatkę.\nAnuluj – Zamknij program i zachowaj szkic."
+    IDS_DRAFT_CONFLICT "Nie można odczytać szkicu lub dotyczy on innej wersji notatki.\n\nOtwarto zapisaną notatkę. Szkic został zachowany, a odzyskiwanie jest wyłączone."
+    IDS_DRAFT_ERROR "Nie udało się zapisać szkicu. Naciśnij Ctrl+S, aby ręcznie zapisać notatkę."
     IDS_EXPORT_PLAINTEXT "Ten plik tekstowy nie będzie chroniony hasłem. Kontynuować?"
 IDS_MENU_HELP           "Pomoc"
 END
@@ -2775,8 +2782,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
     FILEFLAGS 0x1L
@@ -2793,12 +2800,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LockNote community fork (ansidium)"
             VALUE "FileDescription", "LockNote 2 (community fork)"
-            VALUE "FileVersion", "2.2.0.0"
+            VALUE "FileVersion", "2.3.0.0"
             VALUE "InternalName", "LockNote 2"
             VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
             VALUE "OriginalFilename", "locknote2.exe"
             VALUE "ProductName", "LockNote 2 (ansidium)"
-            VALUE "ProductVersion", "2.2.0.0"
+            VALUE "ProductVersion", "2.3.0.0"
         END
     END
     BLOCK "VarFileInfo"
@@ -2833,7 +2840,7 @@ IDS_SAVE_CHANGES        "Vill du spara dina ändringar?"
 IDS_CANT_CONVERT        "”%s” hoppades över. LockNote kan bara skapa krypterade EXE-kopior av .txt- och .md-filer."
 IDS_ASK_CONVERT_FILES   "Skapa en krypterad EXE-kopia av varje .txt- eller .md-fil?\n\nVarje kopia sparas i samma mapp som originalet. Originalfilerna ändras inte."
 IDS_TEXT_IS_ENCRYPTED   "Det finns ingen text i det exporterade dokumentet.\nDokumentet kommer inte att krypteras."
-IDS_WELCOME             "Börja skriva\r\nCtrl+S sparar anteckningen i denna EXE-fil"
+IDS_WELCOME             "Börja skriva\r\nMarkdown formateras medan du skriver. Ctrl+S sparar anteckningen i denna EXE-fil."
 IDS_PASSWORD            "Lösenord:"
 IDS_PASSWORD_REPEAT     "Upprepa lösenord:"
 IDS_CANCEL              "&Avbryt"
@@ -2841,7 +2848,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "Om LockNote 2"
 IDS_VISIT_WEBSITE       "Besök webbplatsen..."
 END
@@ -2909,8 +2916,6 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_REPLACE_INPUT_TOOLTIP "Ersättningstext"
     IDS_PASSWORD_HIDE "Dölj lösenord"
     IDS_ABOUT_FORK "Oberoende version av Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Markdown-förhandsvisning\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Förhandsvisning saknas. Texten är oförändrad."
     IDS_PASSWORD_SHOW "Visa lösenord"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock är på"
     IDS_PASSWORD_READY "Lösenorden matchar"
@@ -2924,6 +2929,9 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_SAVE_FAILED "Kunde inte spara. Kontrollera skrivbehörighet eller spara en kopia."
     IDS_OPEN_FAILED "Kunde inte öppna anteckningen. Kontrollera filen och lösenordet."
     IDS_DOCUMENT_CHANGED "Filen på disken har ändrats. Spara en kopia."
+    IDS_RECOVER_DRAFT "Återställa det osparade utkastet?\n\nJa – Redigera utkastet. Anteckningen ändras först när du sparar.\nNej – Ta bort utkastet och öppna den sparade anteckningen.\nAvbryt – Avsluta och behåll utkastet."
+    IDS_DRAFT_CONFLICT "Utkastet gick inte att läsa eller hör till en annan version av anteckningen.\n\nDen sparade anteckningen är öppen. Utkastet finns kvar och återställningen är avstängd."
+    IDS_DRAFT_ERROR "Det gick inte att spara utkastet. Tryck på Ctrl+S för att spara anteckningen manuellt."
     IDS_EXPORT_PLAINTEXT "Textfilen sparas utan lösenord. Fortsätta?"
 IDS_MENU_HELP           "Hjälp"
 END
@@ -3118,8 +3126,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,2,0,0
-PRODUCTVERSION 2,2,0,0
+FILEVERSION 2,3,0,0
+PRODUCTVERSION 2,3,0,0
 FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -3136,12 +3144,12 @@ BLOCK "000004b0"
 BEGIN
 VALUE "CompanyName", "LockNote community fork (ansidium)"
 VALUE "FileDescription", "LockNote 2 (community fork)"
-VALUE "FileVersion", "2.2.0.0"
+VALUE "FileVersion", "2.3.0.0"
 VALUE "InternalName", "LockNote 2"
 VALUE "LegalCopyright", "Copyright 2006-2024 Steganos Software GmbH"
 VALUE "OriginalFilename", "locknote2.exe"
 VALUE "ProductName", "LockNote 2 (ansidium)"
-VALUE "ProductVersion", "2.2.0.0"
+VALUE "ProductVersion", "2.3.0.0"
 END
 END
 BLOCK "VarFileInfo"
@@ -3176,7 +3184,7 @@ IDS_SAVE_CHANGES        "Сохранить изменения?"
 IDS_CANT_CONVERT        "Файл «%s» пропущен. LockNote создаёт зашифрованные EXE-копии только для файлов .txt и .md."
 IDS_ASK_CONVERT_FILES   "Создать зашифрованную EXE-копию для каждого файла .txt или .md?\n\nКопии появятся рядом с исходными файлами. Оригиналы останутся без изменений."
 IDS_TEXT_IS_ENCRYPTED   "В экспортируемом документе нет текста.\nДокумент не будет зашифрован."
-IDS_WELCOME             "Начните писать\r\nCtrl+S сохранит заметку в этом EXE"
+IDS_WELCOME             "Начните писать\r\nОформление Markdown видно сразу. Ctrl+S сохранит заметку в этом EXE."
 IDS_PASSWORD            "Пароль:"
 IDS_PASSWORD_REPEAT     "Повторите пароль:"
 IDS_CANCEL              "Отмена"
@@ -3184,7 +3192,7 @@ END
 
 STRINGTABLE
 BEGIN
-IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
+IDS_COPYRIGHT           "LockNote 2.3.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
 IDS_VISIT_WEBSITE       "Открыть сайт проекта"
 END
@@ -3252,8 +3260,6 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_REPLACE_INPUT_TOOLTIP "Текст замены"
     IDS_PASSWORD_HIDE "Скрыть пароль"
     IDS_ABOUT_FORK "Независимая версия Steganos LockNote 2"
-    IDS_MARKDOWN_PREVIEW "Просмотр Markdown\tCtrl+E"
-    IDS_MARKDOWN_FAILED "Просмотр недоступен. Исходный текст сохранён в редакторе."
     IDS_PASSWORD_SHOW "Показать пароль"
     IDS_PASSWORD_CAPS_LOCK "Включён Caps Lock"
     IDS_PASSWORD_READY "Пароли совпадают"
@@ -3267,6 +3273,9 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_SAVE_FAILED "Не удалось сохранить заметку. Проверьте права на запись или сохраните копию."
     IDS_OPEN_FAILED "Не удалось открыть заметку. Проверьте файл и пароль."
     IDS_DOCUMENT_CHANGED "Файл на диске изменился. Сохраните копию, чтобы не потерять правки."
+    IDS_RECOVER_DRAFT "Восстановить несохранённый черновик?\n\nДа — открыть черновик для редактирования. Заметка изменится только после сохранения.\nНет — удалить черновик и открыть сохранённую заметку.\nОтмена — выйти и оставить черновик."
+    IDS_DRAFT_CONFLICT "Не удалось прочитать черновик, или он относится к другой версии заметки.\n\nОткрыта сохранённая заметка. Черновик оставлен без изменений. Восстановление отключено."
+    IDS_DRAFT_ERROR "Не удалось записать черновик. Нажмите Ctrl+S, чтобы сохранить заметку вручную."
     IDS_EXPORT_PLAINTEXT "Текстовый файл будет сохранён без пароля. Продолжить?"
 IDS_MENU_HELP           "Справка"
 END

@@ -82,6 +82,8 @@ if (-not ("LockNote2FunctionalSmokeNative" -as [type])) {
 $Ids = @{
     IDOK = 1
     IDCANCEL = 2
+    IDYES = 6
+    IDNO = 7
     IDC_PASSWORD2 = 1000
     IDC_PASSWORD1 = 1002
     IDC_PASSWORD_SHOW = 1008
@@ -92,16 +94,15 @@ $Ids = @{
     IDC_COMMAND_PALETTE_LIST = 1012
     IDC_COMMAND_PALETTE_STATUS = 1013
     ID_FILE_SAVE = 57603
+    ID_EDIT_UNDO = 0xE12B
     ID_EDIT_FIND = 57636
     ID_EDIT_FINDNEXT = 32780
     ID_EDIT_FINDPREVIOUS = 32801
     ID_EDIT_REPLACE_PANEL = 32802
     ID_VIEW_COMMAND_PALETTE = 32803
-    ID_VIEW_MARKDOWN = 32804
     ID_MARKDOWN_BOLD = 32805
     ID_MARKDOWN_ITALIC = 32806
     IDC_NOTE_EDITOR = 1016
-    IDC_MARKDOWN_PREVIEW = 1017
     ID_THEME_LIGHT = 32799
     ID_THEME_DARK = 32800
     FindPanelToggleButton = 0xE920
@@ -381,7 +382,8 @@ function Write-Diagnostics {
 function Get-EditText {
     param([IntPtr]$EditHwnd)
     $length = [LockNote2FunctionalSmokeNative]::SendMessageW($EditHwnd, 0x000E, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32()
-    $builder = New-Object System.Text.StringBuilder ($length + 2)
+    # RichEdit may count one newline character but return two via WM_GETTEXT.
+    $builder = New-Object System.Text.StringBuilder (2 * $length + 2)
     [void][LockNote2FunctionalSmokeNative]::SendMessageW($EditHwnd, [LockNote2FunctionalSmokeNative]::WM_GETTEXT, [IntPtr]$builder.Capacity, $builder)
     return $builder.ToString()
 }
@@ -407,7 +409,7 @@ function Resolve-EditorHandleAndSetText {
 function Resolve-EditorHandleByExpectedText {
     param([IntPtr]$MainHwnd, [string]$ExpectedText)
     $editor = Get-ChildById $MainHwnd $Ids.IDC_NOTE_EDITOR
-    Assert-True ($editor -ne [IntPtr]::Zero -and (Get-EditText $editor) -ceq $ExpectedText) "Unexpected editor contents."
+    Assert-True ($editor -ne [IntPtr]::Zero -and [string]::Equals((Get-EditText $editor), $ExpectedText, [StringComparison]::Ordinal)) "Unexpected editor contents."
     return $editor
 }
 
@@ -659,6 +661,7 @@ $runId = (Get-Date).ToString("yyyyMMdd-HHmmss")
 $summaryPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-summary.json"
 $logPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId.log"
 $mainShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-main.png"
+$markdownShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-markdown.png"
 $findShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-find.png"
 $replaceShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-replace.png"
 $passwordLightShotPath = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-password-light.png"
@@ -681,6 +684,111 @@ function Add-StepResult {
         status = $Status
         details = $Details
     })
+}
+
+function Assert-DraftProtected {
+    param([string]$Directory, [string]$Marker, [string]$Password)
+    # Search raw bytes, including hidden files. UTF-16 text may begin at an odd offset.
+    foreach ($file in [IO.Directory]::EnumerateFiles($Directory)) {
+        $raw = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file))
+        foreach ($needle in @($Marker, $Password)) {
+            foreach ($encoding in @([Text.Encoding]::UTF8, [Text.Encoding]::Unicode, [Text.Encoding]::BigEndianUnicode)) {
+                $pattern = [Text.Encoding]::ASCII.GetString($encoding.GetBytes($needle))
+                Assert-True (-not $raw.Contains($pattern)) "Plaintext found in a recovery test file."
+            }
+        }
+    }
+}
+
+function Test-CrashRecovery {
+    param([string]$SourceExe, [string]$Password, [string]$SavedText, [string]$Markdown)
+
+    # Keep deliberate process termination and file inspection inside a disposable workspace.
+    $directory = Join-Path $resolvedOutputDir ("recovery-" + [guid]::NewGuid().ToString("N"))
+    $exe = Join-Path $directory "note.exe"
+    $sidecar = "$exe.recovery.ln2"
+    $marker = "Draft-" + [guid]::NewGuid().ToString("N")
+    $originalHash = (Get-FileHash -LiteralPath $SourceExe).Hash
+    $trial = $null
+    [void][IO.Directory]::CreateDirectory($directory)
+    try {
+        [IO.File]::Copy($SourceExe, $exe)
+        $trial = Start-Process -FilePath $exe -PassThru -NoNewWindow
+        [void](Enter-PasswordDialog $trial.Id $Password)
+        $window = Wait-MainWindow $trial
+        $editor = Resolve-EditorHandleByExpectedText $window $SavedText
+
+        # Create a real draft for each outcome. Never reuse the file deleted by No.
+        foreach ($choice in @($Ids.IDNO, $Ids.IDYES)) {
+            $draft = "$Markdown`r`n`r`n**$marker-$choice**"
+            Set-EditorContent $editor $draft
+            $ready = Wait-Until -Condition {
+                [IO.File]::Exists($sidecar) -and [IO.FileInfo]::new($sidecar).Length -gt 0
+            }
+            Assert-True ($ready -and -not $trial.HasExited) "The protected editor did not write a recovery file."
+            $trial.Kill()
+            Assert-True ($trial.WaitForExit(5000)) "The test editor did not terminate."
+            Assert-True ((Get-FileHash -LiteralPath $exe).Hash -eq $originalHash) "Draft creation changed the saved EXE."
+            Assert-DraftProtected $directory $marker $Password
+
+            $actions = if ($choice -eq $Ids.IDNO) { @($Ids.IDCANCEL, $Ids.IDNO) } else { $Ids.IDYES }
+            foreach ($action in $actions) {
+                $draftHash = (Get-FileHash -LiteralPath $sidecar).Hash
+                $trial = Start-Process -FilePath $exe -PassThru -NoNewWindow
+                [void](Enter-PasswordDialog $trial.Id $Password)
+                $prompt = Wait-TestDialog $trial.Id $Ids.IDYES
+                foreach ($id in @($Ids.IDYES, $Ids.IDNO, $Ids.IDCANCEL)) {
+                    Assert-True ((Get-ChildById $prompt $id) -ne [IntPtr]::Zero) "Missing recovery action $id."
+                }
+                Post-Command $prompt $action
+                if ($action -eq $Ids.IDCANCEL) {
+                    Assert-True ($trial.WaitForExit(5000)) "Cancel did not exit recovery."
+                    Assert-True ((Get-FileHash -LiteralPath $sidecar).Hash -eq $draftHash) "Cancel altered the draft."
+                    Assert-True ((Get-FileHash -LiteralPath $exe).Hash -eq $originalHash) "Cancel altered the saved EXE."
+                }
+            }
+
+            $window = Wait-MainWindow $trial
+            Assert-True ((Get-FileHash -LiteralPath $exe).Hash -eq $originalHash) "Recovery overwrote the saved note."
+            if ($choice -eq $Ids.IDNO) {
+                $editor = Resolve-EditorHandleByExpectedText $window $SavedText
+                Assert-True (-not [IO.File]::Exists($sidecar)) "No did not discard the draft."
+                continue
+            }
+            $editor = Resolve-EditorHandleByExpectedText $window $draft
+            Assert-True ([IO.File]::Exists($sidecar)) "Recovery discarded the draft before a successful save."
+        }
+
+        # A recovered draft must count as an edit. Cancel closing, then explicitly save it.
+        Request-EditorClose $window
+        Post-Command (Wait-TestDialog $trial.Id $Ids.IDYES) $Ids.IDCANCEL
+        Assert-True ([string]::Equals((Get-EditText $editor), $draft)) "Cancel lost the recovered source."
+        Post-Command $window $Ids.ID_FILE_SAVE
+        $committed = Wait-Until -Condition {
+            -not [IO.File]::Exists($sidecar) -and [IO.File]::Exists($exe) -and
+                (Get-FileHash -LiteralPath $exe).Hash -ne $originalHash
+        }
+        Assert-True ($committed -and -not $trial.HasExited) "Ctrl+S did not commit the draft and clear recovery."
+        Request-EditorClose $window
+        Assert-True ($trial.WaitForExit(8000)) "The recovered note did not close after saving."
+
+        $trial = Start-Process -FilePath $exe -PassThru -NoNewWindow
+        [void](Enter-PasswordDialog $trial.Id $Password)
+        $window = Wait-MainWindow $trial
+        [void](Resolve-EditorHandleByExpectedText $window $draft)
+        Assert-True (-not [IO.File]::Exists($sidecar)) "A clean reopen recreated the recovery file."
+        Request-EditorClose $window
+        Assert-True ($trial.WaitForExit(5000)) "The reopened note did not close."
+        Assert-True ((Get-FileHash -LiteralPath $SourceExe).Hash -eq $originalHash) "The source EXE was modified."
+        Assert-DraftProtected $directory $marker $Password
+        Add-StepResult "crash-recovery" "passed" "Cancel kept the draft, No discarded it, Yes restored unsaved Markdown and Ctrl+S committed it."
+    }
+    finally {
+        Stop-ProcessSafe $trial
+        [IO.File]::Delete($sidecar)
+        [IO.File]::Delete($exe)
+        if ([IO.Directory]::GetFileSystemEntries($directory).Length -eq 0) { [IO.Directory]::Delete($directory) }
+    }
 }
 
 function Test-PasswordDialogTheme {
@@ -752,22 +860,48 @@ try {
     Add-StepResult "formatting" "passed" "Toggled bold, italic and nested emphasis on Cyrillic text."
 
     $markdown = "# Север 🌊`r`n`r`n**École** and *italic*`r`n- [x] Done`r`n- [ ] Open`r`n`r`n[local label](https://example.invalid)`r`n![offline](file:///unused)`r`n==mark== ~~old~~ [[Note]]"
-    $editor = Resolve-EditorHandleAndSetText $mainHwnd $markdown
-    Assert-True ($editor -ne [IntPtr]::Zero) "Cannot enter Markdown."
-    Send-Command $mainHwnd $Ids.ID_VIEW_MARKDOWN
-    $preview = Get-ChildById $mainHwnd $Ids.IDC_MARKDOWN_PREVIEW
-    Assert-True ($preview -ne [IntPtr]::Zero -and [LockNote2FunctionalSmokeNative]::IsWindowVisible($preview)) "Preview not shown."
-    $rendered = Get-EditText $preview
-    foreach ($word in @("Север 🌊", "École", "☑", "☐", "offline", "local label", "mark", "Note")) {
-        Assert-True ($rendered.Contains($word)) "Missing '$word' in Markdown preview."
-    }
-    Assert-True ($rendered -notmatch 'https:|file:|\*\*|^#|\[\[|~~|==') "Unparsed Markdown or resource URL in preview."
+    # RichEdit selection offsets count one CR per paragraph. WM_GETTEXT returns CRLF.
+    $liveEditor = Resolve-EditorHandleAndSetText $mainHwnd $markdown
+    Assert-True ($editor -eq $liveEditor -and (Get-WindowClassName $editor) -eq 'RichEdit50W') "Markdown must use the live RichEdit editor."
+    $positions = $markdown.Replace("`r`n", "`r")
+    $word = 'École'
+    $start = $positions.IndexOf($word, [StringComparison]::Ordinal)
+    $end = $start + $word.Length
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, [IntPtr]$start, [IntPtr]$end)
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_BOLD
+    $plain = $markdown.Replace("**$word**", $word)
+    Assert-True ([string]::Equals((Get-EditText $editor), $plain)) "Bold removed the wrong markers after a blank line."
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_BOLD
+    $range = Get-SelectionRange $editor
+    Assert-True ($range[0] -eq $start -and $range[1] -eq $end) "Formatting changed the Unicode selection."
+    Assert-True ([string]::Equals((Get-EditText $editor), $markdown)) "Live formatting altered Markdown source."
+
+    # Move off the formatted heading and emphasis so the screenshot captures live styling.
+    $caret = [IntPtr]$positions.Length
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, $caret, $caret)
     Send-Command $mainHwnd $Ids.ID_THEME_DARK
-    Save-WindowShot $mainHwnd (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-markdown.png")
-    Send-Command $mainHwnd $Ids.ID_VIEW_MARKDOWN
-    Assert-True ((Get-EditText $editor) -ceq $markdown) "Preview modified the source."
+    $unexpectedDraft = Wait-Until -Timeout 5500 -PollMs 200 -Condition { [IO.File]::Exists("$editorCopy.recovery.ln2") }
+    Assert-True (-not $unexpectedDraft) "An unprotected new note wrote a recovery file."
+    Add-StepResult "no-unprotected-draft" "passed" "A new note without a password did not create a recovery file."
+    Save-WindowShot $mainHwnd $markdownShotPath
+    Assert-True ([IO.File]::Exists($markdownShotPath)) "Missing live Markdown screenshot."
     Send-Command $mainHwnd $Ids.ID_THEME_LIGHT
-    Add-StepResult "markdown" "passed" "Headings, formatting, tasks, Unicode, inert links and source restoration."
+    Assert-True ((Get-ChildById $mainHwnd $Ids.IDC_NOTE_EDITOR) -eq $editor -and
+        [LockNote2FunctionalSmokeNative]::IsWindowVisible($editor)) "Theme change replaced or hid the editor."
+    Assert-True ([string]::Equals((Get-EditText $editor), $markdown)) "Theme change modified the raw Markdown."
+    Add-StepResult "markdown" "passed" "One live RichEdit preserved Unicode, headings, tasks, emphasis, links and markers across themes."
+
+    # A real character typed in a formerly hidden span must be undoable
+    # without including the cosmetic changes or losing the source markers.
+    $caret = [IntPtr]($start + 1)
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, $caret, $caret)
+    Start-Sleep -Milliseconds 100
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x0102, [IntPtr]([int][char]'x'), [IntPtr]1)
+    Start-Sleep -Milliseconds 180
+    Assert-True ([string]::Equals((Get-EditText $editor), $markdown.Replace('École', 'Éxcole'))) "Typing damaged the formatted source."
+    Send-Command $mainHwnd $Ids.ID_EDIT_UNDO
+    Assert-True ([string]::Equals((Get-EditText $editor), $markdown)) "Undo failed to restore the Markdown source."
+    Add-StepResult "live-edit-undo" "passed" "Typed in formatted text and undid the edit without losing punctuation."
 
     Send-Command $mainHwnd $Ids.ID_EDIT_FIND
     $queryEdit = Get-ChildById $mainHwnd $Ids.FindPanelFindEdit
@@ -926,7 +1060,6 @@ try {
             Assert-True ($saveEditor -ne [IntPtr]::Zero) "Roundtrip save editor was not found."
             Send-Command $saveHwnd 25 # LANG_RUSSIAN
             Send-Command $saveHwnd $Ids.ID_THEME_DARK
-            Send-Command $saveHwnd $Ids.ID_VIEW_MARKDOWN
             Post-Command -Hwnd $saveHwnd -CommandId $Ids.ID_FILE_SAVE
             [void](Enter-PasswordDialog -ProcessId $saveProcess.Id -Password $roundtripPassword -DualInput)
             $changed = Wait-Until -Timeout 12000 -PollMs 300 -Condition {
@@ -1032,9 +1165,40 @@ try {
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd "Edited .ln2"
             Assert-True ((Get-EditText $openEditor) -ceq "Edited .ln2") "Changes to .ln2 did not persist."
             Assert-True ((Get-FileHash $editorCopy).Hash -eq (Get-FileHash $resolvedExePath).Hash) "Editing .ln2 modified the application."
-            Stop-ProcessSafe -Process $openProcess
+            $ln2Hash = (Get-FileHash -LiteralPath $modernPath).Hash
+            $draftPath = "$modernPath.recovery.ln2"
+            $latestText = "{\rtf1 literal}`r`n$markdown"
+            Set-EditorContent $openEditor 'First checkpoint'
+            Assert-True ((Wait-Until -Condition { [IO.File]::Exists($draftPath) }) -eq $true) "No separate LN2 checkpoint."
+            $firstHash = (Get-FileHash -LiteralPath $draftPath).Hash
+            $blockedDraft = [IO.File]::Open($draftPath, 'Open', 'Read', 'Read')
+            try {
+                Set-EditorContent $openEditor $latestText
+                Assert-True ([string]::Equals((Get-EditText $openEditor), $latestText)) "Literal text was interpreted as RTF during input."
+                $warning = Wait-TestDialog $openProcess.Id 0
+                Assert-True ((Get-ChildById $warning $Ids.IDYES) -eq [IntPtr]::Zero) "Expected a draft write warning."
+                Assert-True ((Get-FileHash -LiteralPath $draftPath).Hash -eq $firstHash) "Failed checkpoint damaged the previous one."
+            }
+            finally { $blockedDraft.Dispose() }
+            Request-EditorClose $warning
+            Assert-True ((Wait-Until -Condition { [IO.File]::Exists($draftPath) -and (Get-FileHash -LiteralPath $draftPath).Hash -ne $firstHash }) -eq $true) "Second LN2 checkpoint missing."
+            $openProcess.Kill()
+            Assert-True ($openProcess.WaitForExit(5000)) "LN2 process did not terminate."
+            $openProcess = Start-Process -FilePath $editorCopy -ArgumentList ('"' + $modernPath + '"') -PassThru -NoNewWindow
+            [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
+            Post-Command (Wait-TestDialog $openProcess.Id $Ids.IDYES) $Ids.IDYES
+            $openHwnd = Wait-MainWindow -Process $openProcess
+            $openEditor = Resolve-EditorHandleByExpectedText $openHwnd $latestText
+            Assert-True ([string]::Equals((Get-EditText $openEditor), $latestText)) "Did not restore literal RTF-like Markdown."
+            Assert-True ((Get-FileHash -LiteralPath $modernPath).Hash -eq $ln2Hash) "Restoring changed the saved LN2."
+            Request-EditorClose $openHwnd
+            Post-Command (Wait-TestDialog $openProcess.Id $Ids.IDYES) $Ids.IDNO
+            Assert-True ($openProcess.WaitForExit(5000) -and -not [IO.File]::Exists($draftPath)) "Discard left the LN2 checkpoint."
+            Assert-True ((Get-FileHash -LiteralPath $modernPath).Hash -eq $ln2Hash) "Discard changed the saved LN2."
+            Add-StepResult "ln2-recovery" "passed" "Restored the latest of two checkpoints and discarded without changing the LN2 file."
             Add-StepResult -Name "ln2-copy" -Status "passed" -Details "Saved an optional copy, edited and reopened it independently."
 
+            Test-CrashRecovery $roundtripExePath $roundtripPassword $secondText $markdown
             $roundtripStatus = "passed"
             $roundtripDetails = "Saved and reopened copied EXE with password."
             Add-StepResult -Name "roundtrip" -Status "passed" -Details $roundtripDetails
@@ -1067,7 +1231,7 @@ try {
         output_dir = $resolvedOutputDir
         log = $logPath
         diagnostics = $diagPath
-        screenshots = @($mainShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
+        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
         roundtrip_exe = if (Test-Path -LiteralPath $roundtripExePath) { $roundtripExePath } else { $null }
         roundtrip_status = $roundtripStatus
         steps = $steps.ToArray()
@@ -1092,7 +1256,7 @@ catch {
         output_dir = $resolvedOutputDir
         log = $logPath
         diagnostics = $diagPath
-        screenshots = @($mainShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
+        screenshots = @($mainShotPath, $markdownShotPath, $findShotPath, $replaceShotPath, $passwordLightShotPath, $passwordDarkShotPath)
         error = $_.Exception.Message
         steps = $steps.ToArray()
     }

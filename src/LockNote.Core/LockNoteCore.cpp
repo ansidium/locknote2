@@ -11,6 +11,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "../../FileVersion.h"
 #include "../../utf8unicode.h"
 
 #include <algorithm>
@@ -262,22 +263,8 @@ namespace LockNote::Core
 			return true;
 		}
 
-		bool WriteWholeFileWithFlush(const std::wstring& path, const std::string& text, std::string& errorCode)
+		bool WriteWholeFileWithFlush(HANDLE hFile, const std::string& text, std::string& errorCode)
 		{
-			HANDLE hFile = ::CreateFileW(
-				path.c_str(),
-				GENERIC_WRITE,
-				0,
-				nullptr,
-				CREATE_ALWAYS,
-				FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-				nullptr);
-			if (hFile == INVALID_HANDLE_VALUE)
-			{
-				errorCode = "open-write-failed";
-				return false;
-			}
-
 			size_t remaining = text.size();
 			const char* cursor = text.data();
 			while (remaining > 0)
@@ -348,7 +335,7 @@ namespace LockNote::Core
 			return true;
 		}
 
-		bool CreateTempSiblingPath(const std::wstring& targetDirectory, std::wstring& tempPath)
+		HANDLE CreateTempSibling(const std::wstring& targetDirectory, std::wstring& tempPath)
 		{
 			tempPath.clear();
 			CryptoPP::AutoSeededRandomPool rng;
@@ -374,35 +361,30 @@ namespace LockNote::Core
 					0,
 					nullptr,
 					CREATE_NEW,
-					FILE_ATTRIBUTE_TEMPORARY | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
+					FILE_ATTRIBUTE_NOT_CONTENT_INDEXED | FILE_FLAG_SEQUENTIAL_SCAN,
 					nullptr);
 				if (hFile != INVALID_HANDLE_VALUE)
 				{
-					if (!::CloseHandle(hFile))
-					{
-						::DeleteFileW(candidate.c_str());
-						return false;
-					}
 					tempPath = std::move(candidate);
-					return true;
+					return hFile;
 				}
 
 				const DWORD lastError = ::GetLastError();
 				if (lastError != ERROR_FILE_EXISTS && lastError != ERROR_ALREADY_EXISTS)
 				{
-					return false;
+					return INVALID_HANDLE_VALUE;
 				}
 			}
 
-			return false;
+			return INVALID_HANDLE_VALUE;
 		}
 
-		bool ReplaceFileWithTemp(const std::wstring& tempPath, const std::wstring& targetFullPath)
+		bool ReplaceFileWithTemp(const std::wstring& tempPath, const std::wstring& targetFullPath, bool createOnly = false)
 		{
 			return ::MoveFileExW(
 				tempPath.c_str(),
 				targetFullPath.c_str(),
-				MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? true : false;
+				MOVEFILE_WRITE_THROUGH | (createOnly ? 0 : MOVEFILE_REPLACE_EXISTING)) ? true : false;
 		}
 	}
 
@@ -767,7 +749,10 @@ namespace LockNote::Core
 			return FileResult::Failure("invalid-or-oversized-text");
 
 		std::wstring target, directory, temp;
-		if (!GetFullPathAndDirectory(path, target, directory) || !CreateTempSiblingPath(directory, temp))
+		if (!GetFullPathAndDirectory(path, target, directory))
+			return FileResult::Failure("invalid-path");
+		const HANDLE file = CreateTempSibling(directory, temp);
+		if (file == INVALID_HANDLE_VALUE)
 			return FileResult::Failure("temp-create-failed");
 		std::string check, error;
 		[[maybe_unused]] const auto cleanup = MakeScopeExit([&]() noexcept {
@@ -775,7 +760,7 @@ namespace LockNote::Core
 			if (!temp.empty())
 				::DeleteFileW(temp.c_str());
 		});
-		if (!WriteWholeFileWithFlush(temp, utf8, error) ||
+		if (!WriteWholeFileWithFlush(file, utf8, error) ||
 			!ReadWholeFile(temp, check, error, kProductPlaintextLimitBytes))
 			return FileResult::Failure(error);
 		if (check != utf8 || !ReplaceFileWithTemp(temp, target))
@@ -816,6 +801,16 @@ namespace LockNote::Core
 			return FileResult::Failure("unsupported-extension");
 		}
 
+		// Record identity before the KDF. A different file with the same bytes is still a replacement.
+		const bool createOnly = expectedDocument && expectedDocument->empty();
+		std::optional<Utils::FileVersion> expectedVersion;
+		if (expectedDocument && !createOnly)
+		{
+			expectedVersion = Utils::ReadFileVersion(path, true);
+			if (!expectedVersion)
+				return FileResult::Failure("document-changed");
+		}
+
 		CryptoResult encrypted = ModernDocumentService::EncryptToDocument(plaintext, password, mode);
 		if (!encrypted.succeeded)
 		{
@@ -830,7 +825,8 @@ namespace LockNote::Core
 		}
 
 		std::wstring tempPath;
-		if (!CreateTempSiblingPath(targetDirectory, tempPath))
+		const HANDLE file = CreateTempSibling(targetDirectory, tempPath);
+		if (file == INVALID_HANDLE_VALUE)
 		{
 			return FileResult::Failure("temp-create-failed");
 		}
@@ -843,34 +839,44 @@ namespace LockNote::Core
 			});
 
 		std::string ioError;
-		if (!WriteWholeFileWithFlush(tempPath, encrypted.value, ioError))
+		if (!WriteWholeFileWithFlush(file, encrypted.value, ioError))
 		{
 			return FileResult::Failure(ioError);
 		}
 
-		std::string verifyText;
-		if (!ReadWholeFile(tempPath, verifyText, ioError) || verifyText != encrypted.value)
+		const auto staged = Utils::ReadFileVersion(tempPath, true);
 		{
-			return FileResult::Failure(ioError.empty() ? "verify-read-mismatch" : ioError);
+			std::string verifyText;
+			if (!staged || !ReadWholeFile(tempPath, verifyText, ioError) || verifyText != encrypted.value)
+			{
+				return FileResult::Failure(ioError.empty() ? "verify-read-mismatch" : ioError);
+			}
+
+			DocumentResult verifyDocument = ModernDocumentService::DecryptDocument(verifyText, password);
+			const bool matches = verifyDocument.succeeded && verifyDocument.plaintext == plaintext && verifyDocument.kdfMode == mode;
+			WipeString(verifyDocument.plaintext);
+			if (!matches)
+			{
+				return FileResult::Failure(verifyDocument.errorCode.empty() ? "verify-decrypt-mismatch" : verifyDocument.errorCode);
+			}
 		}
 
-		DocumentResult verifyDocument = ModernDocumentService::DecryptDocument(verifyText, password);
-		if (!verifyDocument.succeeded || verifyDocument.plaintext != plaintext || verifyDocument.kdfMode != mode)
-		{
-			return FileResult::Failure(verifyDocument.errorCode.empty() ? "verify-decrypt-mismatch" : verifyDocument.errorCode);
-		}
+		if (Utils::ReadFileVersion(tempPath, true) != staged)
+			return FileResult::Failure("verify-read-mismatch");
 
 		// Avoid overwriting a newer version saved by another editor or a sync client.
-		if (expectedDocument)
+		if (expectedVersion)
 		{
 			std::string current;
-			if (!ReadWholeFile(targetFullPath, current, ioError) || current != *expectedDocument)
+			if (Utils::ReadFileVersion(targetFullPath, true) != expectedVersion ||
+				!ReadWholeFile(targetFullPath, current, ioError) || current != *expectedDocument ||
+				Utils::ReadFileVersion(targetFullPath, true) != expectedVersion)
 			{
 				return FileResult::Failure("document-changed");
 			}
 		}
 
-		if (!ReplaceFileWithTemp(tempPath, targetFullPath))
+		if (!ReplaceFileWithTemp(tempPath, targetFullPath, createOnly))
 		{
 			return FileResult::Failure("replace-failed");
 		}
@@ -885,9 +891,9 @@ namespace LockNote::Core
 		DocumentResult finalDocument = ModernDocumentService::DecryptDocument(finalText, password);
 		if (!finalDocument.succeeded || finalDocument.plaintext != plaintext || finalDocument.kdfMode != mode)
 		{
+			WipeString(finalDocument.plaintext);
 			return FileResult::Failure(finalDocument.errorCode.empty() ? "post-replace-decrypt-mismatch" : finalDocument.errorCode);
 		}
-		WipeString(verifyDocument.plaintext);
 		WipeString(finalDocument.plaintext);
 
 		FileResult result = FileResult::Success();

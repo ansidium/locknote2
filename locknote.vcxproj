@@ -245,7 +245,11 @@
     <ClInclude Include="AboutDlg.h" />
     <ClInclude Include="DialogStyle.h" />
     <ClInclude Include="aeslayer.h" />
-    <ClInclude Include="MarkdownPreview.h" />
+    <ClInclude Include="MarkdownRanges.h" />
+    <ClInclude Include="LiveMarkdown.h" />
+    <ClInclude Include="FileVersion.h" />
+    <ClInclude Include="RecoveryDraft.h" />
+    <ClInclude Include="DraftWriter.h" />
     <ClInclude Include="TextImport.h" />
     <ClInclude Include="MainFrm.h" />
     <ClInclude Include="PasswordDlg.h" />

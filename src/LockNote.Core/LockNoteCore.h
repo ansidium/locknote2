@@ -99,6 +99,7 @@ namespace LockNote::Core
 		static FileResult ImportPlainText(const std::wstring& path, unsigned int fallbackCodePage = 0);
 		static FileResult ExportPlainText(const std::wstring& path, const std::string& utf8);
 		static FileResult OpenModernDocument(const std::wstring& path, std::string_view password);
+		// nullopt allows replacement, an empty view requires a new file, otherwise match the saved bytes.
 		static FileResult SaveModernDocument(
 			const std::wstring& path,
 			std::string_view plaintext,

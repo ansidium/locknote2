@@ -31,7 +31,8 @@
 #include "utils.h"
 #include "DialogStyle.h"
 #include "TextImport.h"
-#include "MarkdownPreview.h"
+#include "LiveMarkdown.h"
+#include "DraftWriter.h"
 
 inline constexpr const char* DEFAULT_FONT_NAME = NAME_FONT_CONSOLAS;
 constexpr unsigned int DEFAULT_FONT_SIZE = 12;
@@ -228,12 +229,15 @@ public:
 		m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
 		m_view.SetModify(m_currentBuffer.m_strText != m_text);
 		if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
-		UpdateStatusBar(false);
+		UpdateStatusBar();
 	}
 
 
 	CEdit m_view;
-	MarkdownPreview m_preview;
+	LockNote::LiveMarkdown m_markdown;
+	static constexpr UINT_PTR kMarkdownTimer = 0xE931;
+	bool m_markdownChanged{};
+	bool m_composing{};
 	CFont m_fontEdit;
 	CFont m_fontUi;
 	CFont m_fontToolbarIcons;
@@ -247,6 +251,12 @@ public:
 	std::optional<Utils::FileVersion> m_moduleVersion;
 	std::wstring m_documentPath;
 	std::string m_documentSnapshot;
+	LockNote::DraftWriter m_draft;
+	std::optional<std::string> m_restored;
+	static constexpr UINT_PTR kDraftTimer = 0xE932;
+	static constexpr UINT kDraftDelayMs = 2500;
+	bool m_draftPending{};
+	bool m_draftWarned{};
 	bool m_passwordChanged{ false };
 	bool m_kdfChanged{ false };
 
@@ -314,11 +324,10 @@ public:
 	static constexpr int kMinimumWindowTrackHeight = 440;
 	static constexpr int kStoredWindowMinWidth = 320;
 	static constexpr int kStoredWindowMinHeight = 240;
-	static constexpr int kTitleBarButtonMarkdown = 0;
-	static constexpr int kTitleBarButtonMinimize = 1;
-	static constexpr int kTitleBarButtonMaximize = 2;
-	static constexpr int kTitleBarButtonClose = 3;
-	static constexpr int kTitleBarButtonCount = 4;
+	static constexpr int kTitleBarButtonMinimize = 0;
+	static constexpr int kTitleBarButtonMaximize = 1;
+	static constexpr int kTitleBarButtonClose = 2;
+	static constexpr int kTitleBarButtonCount = 3;
 	COLORREF m_viewTextColor{ ::GetSysColor(COLOR_WINDOWTEXT) };
 	COLORREF m_viewBackgroundColor{ ::GetSysColor(COLOR_WINDOW) };
 	COLORREF m_frameBackgroundColor{ ::GetSysColor(COLOR_3DFACE) };
@@ -416,11 +425,6 @@ public:
 		{
 			return FALSE;
 		}
-		if (IsMarkdownVisible() && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE)
-		{
-			ClosePreview();
-			return TRUE;
-		}
 		if (m_isFindPanelOptionsPopupVisible)
 		{
 			switch (pMsg->message)
@@ -494,24 +498,6 @@ public:
 				SetFindPanelVisible(false);
 				m_view.SetFocus();
 				return TRUE;
-			}
-		}
-
-		const bool isEditorMessageTarget =
-			m_view.m_hWnd != nullptr &&
-			(pMsg->hwnd == m_view.m_hWnd || pMsg->hwnd == m_hWndClient);
-		if (pMsg->message == WM_KEYUP)
-		{
-			if (isEditorMessageTarget && pMsg->wParam >= VK_PRIOR && pMsg->wParam <= VK_DOWN)
-			{
-				UpdateStatusBar();
-			}
-		}
-		else if (pMsg->message == WM_LBUTTONUP || pMsg->message == WM_LBUTTONDBLCLK)
-		{
-			if (isEditorMessageTarget && !m_isMenuPopupTracking)
-			{
-				UpdateStatusBar();
 			}
 		}
 
@@ -599,7 +585,7 @@ public:
 		COMMAND_ID_HANDLER(LANG_RUSSIAN, OnChangeLanguage)
 		COMMAND_ID_HANDLER(ID_ENCRYPTION_SCRYPT, OnSetEncryptionMode)
 		COMMAND_ID_HANDLER(ID_ENCRYPTION_PBKDF2, OnSetEncryptionMode)
-		COMMAND_ID_HANDLER(ID_VIEW_MARKDOWN, OnMarkdown)
+		NOTIFY_HANDLER(IDC_NOTE_EDITOR, EN_SELCHANGE, OnEditorSelection)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_BOLD, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_MARKDOWN_ITALIC, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_VIEW_COMMAND_PALETTE, OnViewCommandPalette)
@@ -624,44 +610,26 @@ public:
 		CHAIN_MSG_MAP(CFrameWindowImpl<CMainFrame>)
 	END_MSG_MAP()
 
-	bool IsMarkdownVisible() const { return m_preview.handle() != nullptr; }
-
-	void ClosePreview()
+	void RefreshMarkdown(bool full)
 	{
-		if (!IsMarkdownVisible()) return;
-		m_preview.close();
-		m_view.ShowWindow(SW_SHOWNA);
-		m_view.SetFocus();
-		::CheckMenuItem(GetMainMenuHandle(), ID_VIEW_MARKDOWN, MF_BYCOMMAND | MF_UNCHECKED);
-		InvalidateTopBar();
+		::KillTimer(m_hWnd, kMarkdownTimer);
+		m_markdownChanged |= full;
+		if (m_composing) return;
+		m_markdown.update(m_view, m_fontEdit, m_nFontSize, m_viewTextColor, m_viewBackgroundColor,
+			m_findPanelAccentColor, m_isDarkThemeApplied, m_markdownChanged, full);
+		m_markdownChanged = false;
 	}
 
-	void RenderPreview()
+	LRESULT OnEditorSelection(int, LPNMHDR, BOOL&)
 	{
-		auto source = GetText();
-		const bool rendered = m_preview.render(*this, source, m_viewTextColor, m_viewBackgroundColor,
-			m_findPanelAccentColor, m_nFontSize, m_isDarkThemeApplied);
-		CryptoPP::SecureWipeBuffer(source.data(), source.size());
-		if (!rendered)
-		{
-			ClosePreview();
-			Utils::MessageBox(*this, WSTR(IDS_MARKDOWN_FAILED), MB_OK | MB_ICONINFORMATION);
-			return;
-		}
-		ApplyWindowThemeName(m_preview.handle(), L"Explorer");
-		ApplyDarkModeForWindow(m_preview.handle());
-		m_view.ShowWindow(SW_HIDE);
-		LayoutMainControls();
-		::ShowWindow(m_preview.handle(), SW_SHOWNA);
-		::SetFocus(m_preview.handle());
-		::HideCaret(m_preview.handle());
-		::CheckMenuItem(GetMainMenuHandle(), ID_VIEW_MARKDOWN, MF_BYCOMMAND | MF_CHECKED);
-		InvalidateTopBar();
+		if (!m_ignoreEditNotifications && !m_markdownChanged && !m_composing)
+			::SetTimer(m_hWnd, kMarkdownTimer, 16, nullptr);
+		return 0;
 	}
 
 	bool CanFormatMarkdown() const
 	{
-		return !IsMarkdownVisible() && m_view.m_hWnd && ::GetFocus() == m_view.m_hWnd;
+		return m_view.m_hWnd && ::GetFocus() == m_view.m_hWnd;
 	}
 
 	LRESULT OnMarkdownEmphasis(WORD, WORD command, HWND, BOOL&)
@@ -672,13 +640,15 @@ public:
 		m_view.GetSel(first, last);
 		const int width = command == ID_MARKDOWN_BOLD ? 2 : 1;
 		// Read only through the closing markers. EDIT offsets are UTF-16 code units.
-		const int length = m_view.GetWindowTextLength();
+		const int length = LockNote::EditorLength(m_view);
 		if (first < 0 || last < first || last > length) return 0;
 		const int end = last + (std::min)(length - last, 3);
 		// Leave room on both sides to wrap the selection in this same wiped buffer.
 		CryptoPP::SecBlock<wchar_t> buffer(static_cast<size_t>(end) + 2 * width + 1);
 		auto* text = buffer.data() + width;
-		if (::GetWindowTextW(m_view, text, end + 1) != end ||
+		TEXTRANGEW prefix{ {0, end}, text };
+		text[end] = L'\0';
+		if ((end && ::SendMessageW(m_view, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&prefix)) != end) ||
 			IS_LOW_SURROGATE(text[first]) || IS_LOW_SURROGATE(text[last])) return 0;
 
 		int pairs = 0;
@@ -714,20 +684,13 @@ public:
 		return 0;
 	}
 
-	LRESULT OnMarkdown(WORD, WORD, HWND, BOOL&)
-	{
-		if (IsMarkdownVisible()) ClosePreview();
-		else
-		{
-			if (m_isFindPanelVisible) SetFindPanelVisible(false);
-			RenderPreview();
-		}
-		return 0;
-	}
-
 	std::string GetText() const
 	{
-		return wstring_to_utf8(GetControlText(m_view));
+		auto source = LockNote::EditorText(m_view, true);
+		auto result = wstring_to_utf8(source);
+		LockNote::Text::LineEndings(m_text).restore(result);
+		CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		return result;
 	}
 
 	bool SaveTextToFile(const std::string& path, const std::string& text, std::string& password,
@@ -941,197 +904,11 @@ public:
 			return;
 		}
 
-		const LONG_PTR oldStyle = ::GetWindowLongPtrW(m_view, GWL_STYLE);
-		LONG_PTR newStyle = oldStyle;
-		newStyle |= ES_AUTOVSCROLL;
-		newStyle &= ~WS_VSCROLL;
-		if (enabled)
-		{
-			newStyle &= ~WS_HSCROLL;
-			newStyle &= ~ES_AUTOHSCROLL;
-		}
-		else
-		{
-			newStyle |= WS_HSCROLL;
-			newStyle |= ES_AUTOHSCROLL;
-		}
-
-		if (newStyle != oldStyle)
-		{
-			::SetWindowLongPtrW(m_view, GWL_STYLE, newStyle);
-			::SetWindowPos(
-				m_view,
-				nullptr,
-				0,
-				0,
-				0,
-				0,
-				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-			m_bTraitsChanged = true;
-		}
+		if (m_isWordWrapEnabled != enabled) m_bTraitsChanged = true;
+		::SendMessageW(m_view, EM_SETTARGETDEVICE, 0, enabled ? 0 : 1);
 		m_isWordWrapEnabled = enabled;
-		UpdateEditorVerticalScrollbarVisibility();
 		UpdateStatusBar();
 		m_view.Invalidate();
-	}
-
-	bool TryGetEditorLineTopY(const int lineNumber, int& yTop) const
-	{
-		if (!m_view.m_hWnd || !::IsWindow(m_view.m_hWnd) || lineNumber < 0)
-		{
-			return false;
-		}
-
-		const LRESULT charIndex = ::SendMessageW(m_view.m_hWnd, EM_LINEINDEX, static_cast<WPARAM>(lineNumber), 0);
-		if (charIndex < 0)
-		{
-			return false;
-		}
-
-		const LRESULT packedPoint = ::SendMessageW(m_view.m_hWnd, EM_POSFROMCHAR, static_cast<WPARAM>(charIndex), 0);
-		if (packedPoint == -1)
-		{
-			return false;
-		}
-
-		yTop = GET_Y_LPARAM(static_cast<LPARAM>(packedPoint));
-		return true;
-	}
-
-	int GetEditorLinePitchPx() const
-	{
-		int linePitch = 0;
-
-		int yLine0 = 0;
-		int yLine1 = 0;
-		if (TryGetEditorLineTopY(0, yLine0) && TryGetEditorLineTopY(1, yLine1))
-		{
-			linePitch = yLine1 - yLine0;
-		}
-
-		if (linePitch <= 0 && m_view.m_hWnd && ::IsWindow(m_view.m_hWnd))
-		{
-			HDC hdc = ::GetDC(m_view.m_hWnd);
-			if (hdc != nullptr)
-			{
-				const HFONT hEditFont = reinterpret_cast<HFONT>(::SendMessageW(m_view.m_hWnd, WM_GETFONT, 0, 0));
-				HGDIOBJ hOldObject = nullptr;
-				if (hEditFont != nullptr)
-				{
-					hOldObject = ::SelectObject(hdc, hEditFont);
-				}
-
-				TEXTMETRICW tm{};
-				if (::GetTextMetricsW(hdc, &tm))
-				{
-					linePitch = tm.tmHeight + tm.tmExternalLeading;
-				}
-
-				if (hOldObject != nullptr)
-				{
-					::SelectObject(hdc, hOldObject);
-				}
-				::ReleaseDC(m_view.m_hWnd, hdc);
-			}
-		}
-
-		return (std::max)(1, linePitch);
-	}
-
-	bool ShouldShowEditorVerticalScrollbar() const
-	{
-		if (!m_view.m_hWnd || !::IsWindow(m_view.m_hWnd))
-		{
-			return false;
-		}
-
-		RECT textRect{};
-		::SendMessageW(m_view.m_hWnd, EM_GETRECT, 0, reinterpret_cast<LPARAM>(&textRect));
-		const int textBottom = static_cast<int>(textRect.bottom);
-		if (textBottom <= textRect.top)
-		{
-			return false;
-		}
-
-		const int lineCount = static_cast<int>(::SendMessageW(m_view.m_hWnd, EM_GETLINECOUNT, 0, 0));
-		if (lineCount <= 0)
-		{
-			return false;
-		}
-
-		// The last character can be off-screen or on a trailing empty line.
-		// Compare heights independently of the current scroll position.
-		const int linePitch = GetEditorLinePitchPx();
-		const int available = textBottom - textRect.top + kEditorBottomOverflowEpsilonPx;
-		return lineCount > available / linePitch;
-	}
-
-	void UpdateEditorVerticalScrollbarVisibility(bool geometryChanged = true) const
-	{
-		if (!m_view.m_hWnd || !::IsWindow(m_view.m_hWnd))
-		{
-			return;
-		}
-
-		if (geometryChanged)
-		{
-			UpdateEditorFormattingRect();
-		}
-		const bool shouldShowScrollbar = ShouldShowEditorVerticalScrollbar();
-		const LONG_PTR oldStyle = ::GetWindowLongPtrW(m_view.m_hWnd, GWL_STYLE);
-		LONG_PTR newStyle = oldStyle;
-		if (shouldShowScrollbar)
-		{
-			newStyle |= (WS_VSCROLL | ES_AUTOVSCROLL);
-		}
-		else
-		{
-			newStyle &= ~WS_VSCROLL;
-		}
-
-		if (newStyle != oldStyle)
-		{
-			::SetWindowLongPtrW(m_view.m_hWnd, GWL_STYLE, newStyle);
-			::SetWindowPos(
-				m_view.m_hWnd,
-				nullptr,
-				0,
-				0,
-				0,
-				0,
-				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-			UpdateEditorFormattingRect();
-			::ShowScrollBar(m_view.m_hWnd, SB_VERT, shouldShowScrollbar ? TRUE : FALSE);
-		}
-	}
-
-	void UpdateEditorFormattingRect() const
-	{
-		if (!m_view.m_hWnd || !::IsWindow(m_view.m_hWnd))
-		{
-			return;
-		}
-
-		const LONG_PTR style = ::GetWindowLongPtrW(m_view.m_hWnd, GWL_STYLE);
-		const bool isVerticalScrollbarVisible = (style & WS_VSCROLL) != 0;
-		const int leftMargin = (std::max)(0, m_editorBaseMarginPx);
-		int rightMargin = leftMargin;
-		if (!isVerticalScrollbarVisible)
-		{
-			const UINT dpi = GetWindowDpiValue(m_view.m_hWnd);
-			rightMargin += GetSystemMetricForDpi(SM_CXVSCROLL, dpi);
-		}
-		rightMargin = (std::max)(leftMargin, rightMargin);
-		::SendMessageW(
-			m_view.m_hWnd,
-			EM_SETMARGINS,
-			EC_LEFTMARGIN | EC_RIGHTMARGIN,
-			MAKELPARAM(leftMargin, rightMargin));
-
-		// Keep native edit formatting area bound to full client size.
-		// Custom EM_SETRECT widths can leave a stale internal wrap boundary
-		// after window resize and look like an "inner text resize zone".
-		::SendMessageW(m_view.m_hWnd, EM_SETRECTNP, 0, 0);
 	}
 
 	bool IsFormattingEnabled() const
@@ -1578,6 +1355,22 @@ public:
 
 		if (originalProc != nullptr)
 		{
+			if (self && hWnd == self->m_view.m_hWnd)
+			{
+				if (uMsg == WM_IME_STARTCOMPOSITION) self->m_composing = true;
+				if (uMsg == WM_IME_ENDCOMPOSITION)
+				{
+					self->m_composing = false;
+					::SetTimer(self->m_hWnd, kMarkdownTimer, 16, nullptr);
+				}
+				// RichEdit also auto-detects RTF in EM_REPLACESEL. Route all literal
+				// replacements through the explicit Unicode text stream.
+				if ((uMsg == EM_REPLACESEL || uMsg == WM_SETTEXT) && lParam)
+					return LockNote::LoadEditorText(hWnd, reinterpret_cast<LPCWSTR>(lParam), uMsg == EM_REPLACESEL);
+				if (uMsg == WM_COPY || uMsg == WM_CUT) self->RefreshMarkdown(false);
+				if (uMsg == WM_PASTE)
+					return ::SendMessageW(hWnd, EM_PASTESPECIAL, CF_UNICODETEXT, 0);
+			}
 			const LRESULT result = ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
 			if (self && self->m_isDarkThemeApplied && (uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) &&
 				(hWnd == self->m_hFindPanelFindEdit || hWnd == self->m_hFindPanelReplaceEdit) &&
@@ -1839,7 +1632,8 @@ public:
 		{
 			::InvalidateRect(m_hWndStatusBar, nullptr, FALSE);
 		}
-		if (IsMarkdownVisible()) RenderPreview();
+		::SendMessageW(m_view, EM_SETBKGNDCOLOR, 0, m_viewBackgroundColor);
+		RefreshMarkdown(true);
 		InvalidateTopBar();
 	}
 
@@ -2544,12 +2338,7 @@ public:
 			int buttonRight = static_cast<int>(rcClient.right);
 			for (int buttonIndex = kTitleBarButtonCount - 1; buttonIndex >= 0; --buttonIndex)
 			{
-				const bool markdown = buttonIndex == kTitleBarButtonMarkdown;
-				if (markdown)
-				{
-					buttonRight -= MulDiv(8, dpiX, 96);
-				}
-				const int buttonLeft = buttonRight - (markdown ? MulDiv(44, dpiX, 96) : captionButtonWidth);
+				const int buttonLeft = buttonRight - captionButtonWidth;
 				m_titleBarButtonRects[static_cast<size_t>(buttonIndex)] = RECT{
 					buttonLeft,
 					0,
@@ -2656,7 +2445,7 @@ public:
 		int menuRight = static_cast<int>(rcClient.right) - rightPadding;
 		if (UseCustomTitleBar())
 		{
-			menuRight = m_titleBarButtonRects[kTitleBarButtonMarkdown].left - rightPadding;
+			menuRight = m_titleBarButtonRects[kTitleBarButtonMinimize].left - rightPadding;
 		}
 		const int gap = MulDiv(8, dpiX, 96);
 		const int iconSize = MulDiv(18, dpiX, 96);
@@ -4051,13 +3840,6 @@ public:
 		const int editWidth = (std::max)(0, editRight - editLeft);
 		const int editHeight = (std::max)(0, editBottom - editTop);
 		::MoveWindow(m_view, editLeft, editTop, editWidth, editHeight, FALSE);
-		if (IsMarkdownVisible())
-		{
-			::MoveWindow(m_preview.handle(), editLeft, editTop, editWidth, editHeight, TRUE);
-			::SendMessageW(m_preview.handle(), EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
-				MAKELPARAM(m_editorBaseMarginPx, m_editorBaseMarginPx));
-		}
-		UpdateEditorVerticalScrollbarVisibility();
 		m_view.Invalidate();
 		RefreshTopMenuLayout();
 		InvalidateTopBar();
@@ -4604,7 +4386,7 @@ public:
 		const std::wstring themePrefix = GetThemeMenuCaption() + L": ";
 		const std::wstring encryptionPrefix = GetEncryptionMenuCaption() + L": ";
 		std::vector<CommandPaletteItem> items{
-			{ ID_VIEW_MARKDOWN, CleanCommandCaption(WSTR(IDS_MARKDOWN_PREVIEW)), L"markdown preview md ctrl+e" },
+
 			{ ID_FILE_OPEN, filePrefix + GetCommandCaption(ID_FILE_OPEN, IDS_OPEN_DOCUMENT, L"Open"), L"open ln2 ctrl+o" },
 			{ ID_FILE_SAVE, filePrefix + GetCommandCaption(ID_FILE_SAVE, IDS_SAVE_DOCUMENT, L"Save"), L"save ctrl+s" },
 			{ ID_FILE_SAVE_AS, filePrefix + GetCommandCaption(ID_FILE_SAVE_AS, IDS_MENUITEM_SAVEAS, L"Save a Copy"), L"save as copy ctrl+shift+s" },
@@ -4694,9 +4476,6 @@ public:
 		UINT systemCommand = 0;
 		switch (buttonIndex)
 		{
-		case kTitleBarButtonMarkdown:
-			::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(ID_VIEW_MARKDOWN, 0), 0);
-			return;
 		case kTitleBarButtonMinimize:
 			systemCommand = SC_MINIMIZE;
 			break;
@@ -4851,18 +4630,6 @@ public:
 				}
 
 				const COLORREF fillColor = GetTitleBarButtonFillColor(buttonIndex);
-				if (buttonIndex == kTitleBarButtonMarkdown)
-				{
-					const bool active = IsMarkdownVisible();
-					RECT button = rcButton;
-					::InflateRect(&button, 0, -MulDiv(8, dpiX, 96));
-					const COLORREF background = active ? DialogStyle::BlendColors(fillColor, m_findPanelAccentColor, 36) : fillColor;
-					const COLORREF stroke = active ? m_findPanelAccentColor : m_findPanelInputBorderColor;
-					DialogStyle::RoundBox(hdc, button, background, stroke, 1, MulDiv(10, dpiX, 96), m_titleBarBackgroundColor);
-					::SetTextColor(hdc, active ? m_findPanelAccentColor : m_topBarTextColor);
-					::DrawTextW(hdc, L"MD", 2, &button, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
-					continue;
-				}
 				if (fillColor != m_titleBarBackgroundColor)
 				{
 					CBrush buttonBrush;
@@ -5020,6 +4787,17 @@ public:
 
 	LRESULT OnTimer(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& bHandled)
 	{
+		if (wParam == kDraftTimer)
+		{
+			Checkpoint();
+			return 0;
+		}
+		if (wParam == kMarkdownTimer)
+		{
+			RefreshMarkdown(false);
+			UpdateStatusBar();
+			return 0;
+		}
 		if (wParam == kUndoTimer)
 		{
 			FinishTyping();
@@ -5282,7 +5060,7 @@ public:
 	{
 		m_isMenuPopupTracking = false;
 		EnsureStatusBarVisibleInPartsMode();
-		UpdateStatusBar(false);
+		UpdateStatusBar();
 		bHandled = TRUE;
 		return 0;
 	}
@@ -5292,18 +5070,22 @@ public:
 		if (!m_isMenuPopupTracking)
 		{
 			EnsureStatusBarVisibleInPartsMode();
-			UpdateStatusBar(false);
+			UpdateStatusBar();
 		}
 		bHandled = TRUE;
 		return 0;
 	}
 
-	void SetViewTextWithoutTracking(const std::string& text)
+	bool SetViewTextWithoutTracking(const std::string& text)
 	{
 		m_ignoreEditNotifications = true;
-		m_view.SetWindowText(utf8_to_wstring(text).c_str());
+		auto source = utf8_to_wstring(text);
+		const bool loaded = (text.empty() || !source.empty()) && LockNote::LoadEditorText(m_view, source);
+		CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		RefreshMarkdown(true);
 		m_view.SetModify(FALSE);
 		m_ignoreEditNotifications = false;
+		return loaded;
 	}
 
 // Handler prototypes (uncomment arguments if needed):
@@ -5311,18 +5093,14 @@ public:
 //	LRESULT CommandHandler(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 //	LRESULT NotifyHandler(int /*idCtrl*/, LPNMHDR /*pnmh*/, BOOL& /*bHandled*/)
 
-	void UpdateStatusBar(const bool refreshEditorScrollbar = true)
+	void UpdateStatusBar()
 	{
 		if (!m_view.m_hWnd)
 		{
 			return;
 		}
-		const int length = m_view.GetWindowTextLength();
+		const int length = LockNote::EditorLength(m_view);
 		UpdateDocumentState(length);
-		if (refreshEditorScrollbar)
-		{
-			UpdateEditorVerticalScrollbarVisibility(false);
-		}
 		if (!m_hWndStatusBar || !m_isStatusBarVisible || m_statsFormat.empty())
 		{
 			return;
@@ -5377,7 +5155,6 @@ public:
 
 	LRESULT OnViewFontSize(WORD, WORD wID, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
-		ClosePreview();
 		// get selected font size and check the correct menuitem
 		int nOldFontSize = m_nFontSize;
 
@@ -5399,8 +5176,7 @@ public:
 		CheckFontSize();
 
 		RebuildEditorFont(static_cast<int>(GetWindowDpiValue(m_hWnd)));
-		UpdateEditorVerticalScrollbarVisibility();
-		UpdateStatusBar(false);
+		UpdateStatusBar();
 
 		if (m_nFontSize != nOldFontSize)
 		{
@@ -5487,8 +5263,7 @@ public:
 		CheckFontTypeFace();
 
 		RebuildEditorFont(static_cast<int>(GetWindowDpiValue(m_hWnd)));
-		UpdateEditorVerticalScrollbarVisibility();
-		UpdateStatusBar(false);
+		UpdateStatusBar();
 
 		if (strOldFontName != m_strFontName)
 		{
@@ -5942,6 +5717,95 @@ public:
 		return 0;
 	}
 
+	void DraftWarning(UINT message)
+	{
+		if (m_draftWarned) return;
+		m_draftWarned = true;
+		Utils::MessageBox(m_hWnd, WSTR(message), MB_OK | MB_ICONWARNING);
+	}
+
+	bool PrepareRecovery(const std::optional<Utils::FileVersion>& version, bool opening = true)
+	{
+		using State = LockNote::RecoveryDraft::State;
+		const auto& path = m_documentPath.empty() ? m_modulePath : m_documentPath;
+		std::string restored;
+		const auto state = m_draft.open(path, version, m_text, m_password,
+			LockNote::Core::ParseKdfModeValue(GetKdfMode()), restored);
+		if (state == State::Absent)
+		{
+			m_draftWarned = false;
+			return true;
+		}
+		if (state == State::Conflict)
+		{
+			DraftWarning(IDS_DRAFT_CONFLICT);
+			return true;
+		}
+		if (state == State::Restorable)
+		{
+			if (!opening)
+			{
+				// A file appeared between commit and rearming. Never take it over.
+				CryptoPP::SecureWipeBuffer(restored.data(), restored.size());
+				m_draft.disable();
+				DraftWarning(IDS_DRAFT_CONFLICT);
+				return true;
+			}
+			const int choice = Utils::MessageBox(nullptr, WSTR(IDS_RECOVER_DRAFT),
+				MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON3);
+			if (choice == IDYES)
+			{
+				m_restored.emplace(std::move(restored));
+				return true;
+			}
+			CryptoPP::SecureWipeBuffer(restored.data(), restored.size());
+			if (choice != IDNO) return false;
+		}
+		if (!m_draft.discard()) DraftWarning(IDS_DRAFT_CONFLICT);
+		return true;
+	}
+
+	void ScheduleDraft()
+	{
+		if (!m_draft.enabled() || m_draftPending) return;
+		// Start at the first keystroke. Continuous typing must not starve recovery.
+		m_draftPending = ::SetTimer(m_hWnd, kDraftTimer, kDraftDelayMs, nullptr) != 0;
+		if (!m_draftPending) DraftWarning(IDS_DRAFT_ERROR);
+	}
+
+	void Checkpoint()
+	{
+		if (m_draft.busy() || m_composing) return;
+		::KillTimer(m_hWnd, kDraftTimer);
+		if (!m_draft.finish() && !m_draftWarned)
+		{
+			DraftWarning(IDS_DRAFT_ERROR);
+			// A temporary lock may have cleared while the warning was visible.
+			// Retry once even if the user stopped typing.
+			if (!m_draftPending)
+			{
+				ScheduleDraft();
+				return;
+			}
+		}
+		if (!m_draftPending) return;
+		m_draftPending = false;
+		auto edit = m_typing ? GetText() : std::string{};
+		const auto& text = m_typing ? edit : m_currentBuffer.m_strText;
+		const bool changed = text != m_text;
+		const bool ok = changed ? m_draft.start(text) : m_draft.discard();
+		CryptoPP::SecureWipeBuffer(edit.data(), edit.size());
+		if (!ok) DraftWarning(IDS_DRAFT_ERROR);
+		else if (changed) ::SetTimer(m_hWnd, kDraftTimer, 250, nullptr);
+	}
+
+	void ClearDraft()
+	{
+		::KillTimer(m_hWnd, kDraftTimer);
+		m_draftPending = false;
+		if (!m_draft.discard()) DraftWarning(IDS_DRAFT_CONFLICT);
+	}
+
 	bool SaveCurrentDocument(const std::string& text)
 	{
 		if (m_password.empty() && (!text.empty() || !m_documentPath.empty()))
@@ -5955,6 +5819,8 @@ public:
 			m_passwordChanged = true;
 		}
 
+		// If both writes fail, retry the checkpoint even without another keystroke.
+		if (!m_draft.finish()) ScheduleDraft();
 		bool saved = false;
 		if (m_documentPath.empty())
 		{
@@ -5971,12 +5837,14 @@ public:
 			}
 			else if (result.errorCode == "document-changed")
 			{
+				if (text != m_text) ScheduleDraft();
 				Utils::MessageBox(*this, WSTR(IDS_DOCUMENT_CHANGED), MB_OK | MB_ICONWARNING);
 				return false;
 			}
 		}
 		if (!saved)
 		{
+			if (text != m_text) ScheduleDraft();
 			Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
 			return false;
 		}
@@ -5985,9 +5853,12 @@ public:
 			CryptoPP::SecureWipeBuffer(m_password.data(), m_password.size());
 			m_password.clear();
 		}
+		ClearDraft();
 		m_text = text;
 		FinishTyping();
+		PrepareRecovery(m_documentPath.empty() ? m_moduleVersion : Utils::ReadFileVersion(m_documentPath), false);
 		m_passwordChanged = m_kdfChanged = m_bTraitsChanged = false;
+		RefreshTopMenuLayout();
 		m_view.SetModify(FALSE);
 		UpdateStatusBar();
 		return true;
@@ -6000,6 +5871,7 @@ public:
 		{
 			SaveCurrentDocument(text);
 		}
+		else ClearDraft();
 		return 0;
 	}
 
@@ -6069,6 +5941,7 @@ public:
 			m_bTraitsChanged = false;
 			return 0;
 		}
+		ClearDraft();
 		SaveWindowSizeToRegistry();
 		bHandled = FALSE;
 		return 0;
@@ -6111,6 +5984,7 @@ public:
 			m_view.SetFont(m_fontEdit);
 			m_editorBaseMarginPx = MulDiv(20, dpi, 96);
 			m_view.SetMargins(m_editorBaseMarginPx, m_editorBaseMarginPx);
+			RefreshMarkdown(true);
 		}
 	}
 
@@ -6138,7 +6012,6 @@ public:
 
 		ApplyFindPanelFontsAndTexts();
 		UpdateFindPanelButtonsEnabledState();
-		UpdateEditorVerticalScrollbarVisibility();
 	}
 	
 	LRESULT OnSize(UINT, WPARAM wParam, LPARAM, BOOL& bHandled)
@@ -6220,7 +6093,6 @@ public:
 
 	LRESULT OnDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
 	{
-		m_preview.close();
 		StopTopBarAnimationTimer();
 		StopFindPanelAnimationTimer();
 		DetachChromeResizeSubclass(m_view.m_hWnd);
@@ -6316,10 +6188,18 @@ public:
 				m_hMainMenu = ::LoadMenuW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDR_MAINFRAME));
 			}
 
-			m_hWndClient = m_view.Create(m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | ES_AUTOVSCROLL | ES_MULTILINE | ES_NOHIDESEL, 0, IDC_NOTE_EDITOR);
-			AttachChromeResizeSubclass(m_view.m_hWnd);
-			m_view.SetLimitText(static_cast<UINT>(LockNote::Core::CryptoService::MaxSupportedPlaintextBytes()));
-			m_isWordWrapEnabled = ((::GetWindowLongPtrW(m_view, GWL_STYLE) & WS_HSCROLL) == 0);
+			m_hWndClient = ::CreateWindowExW(0, MSFTEDIT_CLASS, L"",
+				WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL |
+				ES_AUTOVSCROLL | ES_MULTILINE | ES_NOHIDESEL | ES_NOOLEDRAGDROP, 0, 0, 0, 0, m_hWnd,
+				reinterpret_cast<HMENU>(IDC_NOTE_EDITOR), _Module.GetModuleInstance(), nullptr);
+			if (!m_hWndClient) return -1;
+			m_view.Attach(m_hWndClient);
+			AttachChromeResizeSubclass(m_view);
+			::SendMessageW(m_view, EM_EXLIMITTEXT, 0, LockNote::Core::CryptoService::MaxSupportedPlaintextBytes());
+			::SendMessageW(m_view, EM_SETUNDOLIMIT, 0, 0);
+			::SendMessageW(m_view, EM_AUTOURLDETECT, FALSE, 0);
+			::SendMessageW(m_view, EM_SETEVENTMASK, 0, ENM_CHANGE | ENM_SELCHANGE);
+			m_isWordWrapEnabled = true;
 
 			const int dpi = static_cast<int>(GetWindowDpiValue(m_hWnd));
 			if (!m_hasPreparedInitialWindowSize)
@@ -6337,9 +6217,13 @@ public:
 			RebuildScaledUiForDpi(dpi);
 			UpdateFindPanelVisibility();
 
-			if (!m_text.empty())
+			if (m_restored || !m_text.empty())
 			{
-				SetViewTextWithoutTracking(m_text);
+				if (!SetViewTextWithoutTracking(m_restored ? *m_restored : m_text))
+				{
+					Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+					return -1;
+				}
 			}
 
 			const auto& path = m_documentPath.empty() ? m_modulePath : m_documentPath;
@@ -6354,7 +6238,12 @@ public:
 
 			m_currentBuffer.m_strText = GetText();
 			m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
-			m_view.SetModify(FALSE);
+			m_view.SetModify(m_restored.has_value());
+			if (m_restored)
+			{
+				CryptoPP::SecureWipeBuffer(m_restored->data(), m_restored->size());
+				m_restored.reset();
+			}
 
 			UpdateControlItemTexts();
 			CheckLanguage(static_cast<WORD>(m_nLanguage));
@@ -6485,10 +6374,6 @@ public:
 			return;
 		}
 
-		::RemoveMenu(hViewMenu, ID_VIEW_MARKDOWN, MF_BYCOMMAND);
-		::AppendMenuW(hViewMenu, MF_STRING | (IsMarkdownVisible() ? MF_CHECKED : MF_UNCHECKED),
-			ID_VIEW_MARKDOWN, WSTR(IDS_MARKDOWN_PREVIEW).c_str());
-
 		for (int pos = ::GetMenuItemCount(hViewMenu) - 1; pos >= 0; --pos)
 		{
 			HMENU child = ::GetSubMenu(hViewMenu, pos);
@@ -6583,7 +6468,7 @@ public:
 	{
 		const HWND focus = ::GetFocus();
 		if (focus && (focus == m_hFindPanelFindEdit || focus == m_hFindPanelReplaceEdit)) return focus;
-		return IsMarkdownVisible() ? m_preview.handle() : m_view.m_hWnd;
+		return m_view.m_hWnd;
 	}
 
 	LRESULT OnEditCopy(WORD, WORD, HWND, BOOL&)
@@ -6593,28 +6478,33 @@ public:
 
 	LRESULT OnEditCut(WORD, WORD, HWND, BOOL&)
 	{
-		return IsMarkdownVisible() ? 0 : ::SendMessageW(ActiveTextControl(), WM_CUT, 0, 0);
+		return ::SendMessageW(ActiveTextControl(), WM_CUT, 0, 0);
 	}
 
 	LRESULT OnEditPaste(WORD, WORD, HWND, BOOL&)
 	{
-		return IsMarkdownVisible() ? 0 : ::SendMessageW(ActiveTextControl(), WM_PASTE, 0, 0);
+		return ::SendMessageW(ActiveTextControl(), WM_PASTE, 0, 0);
 	}
 
 	LRESULT OnEditUndo(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
-		if (IsMarkdownVisible()) return 0;
 		if (ActiveTextControl() != m_view.m_hWnd) return ::SendMessageW(ActiveTextControl(), WM_UNDO, 0, 0);
 		if (!m_listUndo.empty())
 		{
+			if (!SetViewTextWithoutTracking(m_listUndo.back().m_strText))
+			{
+				Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+				return 0;
+			}
 			::KillTimer(m_hWnd, kUndoTimer);
 			m_typing = false;
 			m_undoBytes -= m_listUndo.back().m_strText.size();
 			m_currentBuffer = std::move(m_listUndo.back());
 			m_listUndo.pop_back();
-			SetViewTextWithoutTracking(m_currentBuffer.m_strText);
 			m_view.SetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
 			m_view.SetModify(m_currentBuffer.m_strText != m_text);
+			ScheduleDraft();
+			if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
 			UpdateStatusBar();
 		}
 		return 0;
@@ -6700,7 +6590,7 @@ public:
 			return;
 		}
 
-		auto lookupDocument = GetControlText(m_view);
+		auto lookupDocument = LockNote::EditorText(m_view);
 		auto lookupFind = findText;
 		if (!(m_dwSearchFlags & FR_MATCHCASE))
 		{
@@ -6819,9 +6709,11 @@ public:
 			return std::wstring{};
 		}
 
-		std::wstring text(static_cast<size_t>(selEnd) + 1, L'\0');
-		const int copied = ::GetWindowTextW(m_view, text.data(), selEnd + 1);
-		return copied == selEnd ? text.substr(selStart, selEnd - selStart) : std::wstring{};
+		std::wstring text(static_cast<size_t>(selEnd - selStart) + 1, L'\0');
+		TEXTRANGEW selected{ {selStart, selEnd}, text.data() };
+		const auto copied = ::SendMessageW(m_view, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&selected));
+		text.resize(static_cast<size_t>(copied));
+		return text;
 	}
 
 	bool IsSelectionEqualToSearch(const std::wstring& searchText) const
@@ -6877,7 +6769,7 @@ public:
 			return;
 		}
 
-		const auto document = GetControlText(m_view);
+		const auto document = LockNote::EditorText(m_view);
 		const bool matchCase = (m_dwSearchFlags & FR_MATCHCASE) != 0;
 		const std::wstring folded = matchCase ? std::wstring{} : ToLowerWide(document);
 		const auto& lookup = matchCase ? document : folded;
@@ -6902,7 +6794,7 @@ public:
 		if (pos)
 		{
 			result.append(document, pos);
-			if (result.size() > limit || (!result.empty() && LockNote::Text::ToUtf8(result, WC_ERR_INVALID_CHARS, limit).empty()))
+			if (!LockNote::Text::LineEndings(m_text).fits(result, limit))
 			{
 				Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
 				return;
@@ -6918,7 +6810,6 @@ public:
 
 	LRESULT OnEditFind(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
-		ClosePreview();
 		SetFindPanelVisible(true);
 		ApplyFindPanelFontsAndTexts();
 		std::wstring initialText = GetSelectedEditorText();
@@ -6943,7 +6834,7 @@ public:
 	{
 		int nBegin = 0;
 		int nEnd = 0;
-		auto wtext = GetControlText(m_view);
+		auto wtext = LockNote::EditorText(m_view);
 		std::wstring wsearchtext = utf8_to_wstring(m_strSearchString);
 		if (wsearchtext.empty())
 		{
@@ -6981,7 +6872,7 @@ public:
 		if (nIndex != std::wstring::npos)
 		{
 			m_view.SetSel(static_cast<int>(nIndex), static_cast<int>(nIndex + wsearchtext.size()));
-			UpdateStatusBar(false);
+			UpdateStatusBar();
 			UpdateFindPanelMatchStats(nIndex);
 		}
 		else
@@ -7025,7 +6916,6 @@ public:
 
 	LRESULT OnEditReplace(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
-		ClosePreview();
 		SetFindPanelVisible(true);
 		m_isReplacePanelVisible = true;
 		SyncSearchTextFromFindPanel();
@@ -7174,6 +7064,9 @@ public:
 			m_typing = true;
 		}
 		m_view.SetModify(TRUE);
+		ScheduleDraft();
+		m_markdownChanged = true;
+		if (!m_composing) ::SetTimer(m_hWnd, kMarkdownTimer, 80, nullptr);
 		if (!::SetTimer(m_hWnd, kUndoTimer, kTypingPauseMs, nullptr))
 		{
 			FinishTyping();
@@ -7208,7 +7101,7 @@ public:
 		CryptoPP::SecureWipeBuffer(m_password.data(), m_password.size());
 		m_password = std::move(strNewPassword);
 		m_passwordChanged = true;
-		UpdateStatusBar(false);
+		UpdateStatusBar();
 		Utils::MessageBox(*this, WSTR(IDS_PASSWORD_CHANGED), MB_OK | MB_ICONINFORMATION);
 		return 0;
 	}
@@ -7231,7 +7124,7 @@ public:
 		if (m_kdfMode != oldMode)
 		{
 			m_kdfChanged = true;
-			UpdateStatusBar(false);
+			UpdateStatusBar();
 			m_bTraitsChanged = true;
 		}
 		UpdateEncryptionMenuChecks();

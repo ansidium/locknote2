@@ -4,7 +4,9 @@
 
 [Download x64](https://github.com/ansidium/locknote2/releases/download/v2.2.0/LockNote-2.2.0-x64.zip) · [Download x86](https://github.com/ansidium/locknote2/releases/download/v2.2.0/LockNote-2.2.0-x86.zip) · [Checksums](https://github.com/ansidium/locknote2/releases/download/v2.2.0/SHA256SUMS.txt) · [Русский](README.ru.md) · [Changes](CHANGELOG.md)
 
-![A travel checklist in the dark Markdown reading view](docs/markdown-en.png)
+The downloads above are **2.2.0**. Build `main` to try the **2.3.0** editor and encrypted crash recovery shown below.
+
+![A checklist with Markdown visible on the line being edited](docs/markdown-en.png)
 
 ## Your first note
 
@@ -22,16 +24,22 @@
 | Save the current document | Ctrl+S |
 | Save a copy as `.ln2`, `.exe`, `.txt` or `.md` | Ctrl+Shift+S |
 | Open a separate encrypted `.ln2` document | Ctrl+O |
-| Toggle Markdown reading view | Ctrl+E or **MD** |
-| Return to source | Esc |
 | Bold or italic | Ctrl+B or Ctrl+I |
 | Find and replace | Ctrl+F or Ctrl+H |
 | Next or previous result | F3 or Shift+F3 |
 | Search commands | Ctrl+Shift+P |
 
-The reading view formats headings, emphasis, lists, tasks, quotes, code, highlights and simple tables. Wiki links and web links show their labels. Raw HTML stays inert. Images use alternative text. No external resources are fetched. The source remains editable and is what gets encrypted. Preview has a 1 MiB UTF-8 input limit and guards on formatting complexity.
+Markdown appears as you type. Move the caret into a line or select text to reveal its punctuation. Headings, emphasis, lists, tasks, quotes, code, highlights and link labels stay in the same editor. The saved note retains the Markdown source. HTML stays inert and images use their descriptions. No external resources are fetched. Large or complex notes fall back to plain text above 1,048,576 UTF-16 units, 8,192 formatting ranges or the nesting limit.
 
 Drop `.txt` or `.md` files onto the editor to create encrypted EXE copies beside the originals. Import accepts UTF-8 with or without a BOM and UTF-16 LE or BE with a BOM. For unmarked input that fails UTF-8 validation it tries the Windows system code page. Check the result before deleting any original. Text and Markdown exports are **unencrypted UTF-8**.
+
+## After a crash
+
+Press **Ctrl+S** once to protect a new note. Until the first successful password-protected save, edits exist only in memory. For a protected EXE or `.ln2`, LockNote starts a background checkpoint about 2.5 seconds after an edit. It writes an encrypted `<filename>.recovery.ln2` next to the note. The latest keystrokes may be missing if the process stops before the write completes.
+
+Reopen the original file and enter its last saved password. **Yes** restores the draft as unsaved edits. Review them and press **Ctrl+S** to commit. **No** deletes the verified draft and opens the saved version. **Cancel** exits with both copies intact. A successful save or explicit discard retires the draft.
+
+If recovery reports a conflict, keep both files. LockNote leaves the unexpected draft alone. Save an encrypted copy elsewhere before resolving the conflict. A checkpoint cannot replace a backup.
 
 ## Storage and trust
 
