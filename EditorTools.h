@@ -64,7 +64,8 @@ namespace LockNote
 					WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, 0, 0, 0, 0, *this, nullptr, _Module.GetModuleInstance(), nullptr);
 			}
 			DialogStyle::ApplyExplorerTheme(m_tips, dark);
-			Invalidate(FALSE);
+			// WS_CLIPCHILDREN excludes the owner-drawn buttons from a parent-only repaint.
+			RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_NOERASE | RDW_ALLCHILDREN);
 		}
 
 		void SetHistory(bool undo, bool redo)
