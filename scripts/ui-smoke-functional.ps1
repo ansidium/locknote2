@@ -924,6 +924,8 @@ try {
             Prepare-Window -Hwnd $saveHwnd
             $saveEditor = Resolve-EditorHandleAndSetText -MainHwnd $saveHwnd -Text $roundtripText
             Assert-True ($saveEditor -ne [IntPtr]::Zero) "Roundtrip save editor was not found."
+            Send-Command $saveHwnd 25 # LANG_RUSSIAN
+            Send-Command $saveHwnd $Ids.ID_THEME_DARK
             Send-Command $saveHwnd $Ids.ID_VIEW_MARKDOWN
             Post-Command -Hwnd $saveHwnd -CommandId $Ids.ID_FILE_SAVE
             [void](Enter-PasswordDialog -ProcessId $saveProcess.Id -Password $roundtripPassword -DualInput)
@@ -939,6 +941,10 @@ try {
             $saveProcess.Kill()
             Assert-True ($saveProcess.WaitForExit(4000)) "Saved editor did not exit after termination."
             $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
+            $unlock = Wait-TestDialog $openProcess.Id $Ids.IDC_PASSWORD1
+            Assert-True ((Get-EditText (Get-ChildById $unlock 1003)) -match 'пароль') "Unlock did not use the saved language."
+            Save-WindowShot $unlock (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-unlock.png")
+            Add-StepResult "unlock-language" "passed" "First prompt uses the note language before the editor opens."
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             Assert-True ($openHwnd -ne [IntPtr]::Zero) "Roundtrip reopen main window was not detected after password entry."

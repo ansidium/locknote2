@@ -158,6 +158,15 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	std::string password;
 	CMainFrame wndMain;
 	wndMain.m_documentPath = documentPath;
+
+	// Use the saved presentation settings for the very first visible dialog.
+	int parsedValue = 0;
+	std::string language, theme;
+	Utils::LoadResource("LANGID", "INFORMATION", language);
+	wndMain.SetLanguage(Utils::TryParseInt(language, parsedValue) ? parsedValue : 0);
+	Utils::LoadResource("THEMEMODE", "INFORMATION", theme);
+	wndMain.SetThemeMode(Utils::TryParseInt(theme, parsedValue) ? parsedValue : static_cast<int>(ThemeMode::System));
+
 	if (!documentPath.empty())
 	{
 		auto source = LockNote::Core::FileDocumentService::ReadAllText(documentPath);
@@ -166,7 +175,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 			Utils::MessageBox(nullptr, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
 			return -1;
 		}
-		password = GetPasswordDlg();
+		password = GetPasswordDlg(nullptr, wndMain.ShouldUseDarkTheme());
 		if (password.empty())
 		{
 			return -1;
@@ -183,7 +192,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	}
 	else if (Utils::LoadResource("CONTENT", "PAYLOAD", data) && !data.empty())
 	{
-		password = GetPasswordDlg();
+		password = GetPasswordDlg(nullptr, wndMain.ShouldUseDarkTheme());
 		if (password.empty())
 		{
 			return -1;
@@ -205,7 +214,6 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	std::string strSizeY;
 	Utils::LoadResource("SIZEX", "INFORMATION", strSizeX);
 	Utils::LoadResource("SIZEY", "INFORMATION", strSizeY);
-	int parsedValue = 0;
 	if (Utils::TryParseInt(strSizeX, parsedValue))
 	{
 		wndMain.m_nWindowSizeX = parsedValue;
@@ -240,34 +248,11 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 		wndMain.m_strFontName = DEFAULT_FONT_NAME;
 	}
 	
-	// get language id
-	std::string language;
-	Utils::LoadResource("LANGID", "INFORMATION", language);
-	if (Utils::TryParseInt(language, parsedValue))
-	{
-		wndMain.SetLanguage(parsedValue);
-	}
-	else
-	{
-		wndMain.SetLanguage(0);
-	}
-
 	if (documentPath.empty())
 	{
 		std::string kdfMode;
 		Utils::LoadResource("KDFMODE", "INFORMATION", kdfMode);
 		wndMain.SetKdfMode(Utils::TryParseInt(kdfMode, parsedValue) ? parsedValue : static_cast<int>(AESLayer::KdfMode::Scrypt));
-	}
-
-	std::string themeMode;
-	Utils::LoadResource("THEMEMODE", "INFORMATION", themeMode);
-	if (Utils::TryParseInt(themeMode, parsedValue))
-	{
-		wndMain.SetThemeMode(parsedValue);
-	}
-	else
-	{
-		wndMain.SetThemeMode(static_cast<int>(ThemeMode::System));
 	}
 
 	wndMain.PrepareInitialWindowSizeForCreate();

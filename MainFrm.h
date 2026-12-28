@@ -5877,19 +5877,11 @@ public:
 		return m_nLanguage;
 	}
 
-	void SetLanguage(int langid)
+	void SetLanguage(int language)
 	{
-		// set UI language
-		m_nLanguage = langid;
-		if (langid != 0)
-		{
-			const auto langIt = m_languages.find(static_cast<WORD>(langid));
-			if (langIt != m_languages.end())
-			{
-				DWORD dwLanguagesSet = 1;
-				SetProcessPreferredUILanguages(MUI_LANGUAGE_NAME, langIt->second.c_str(), &dwLanguagesSet);
-			}
-		}
+		const WORD id = language ? static_cast<WORD>(language) : PRIMARYLANGID(::GetUserDefaultUILanguage());
+		m_nLanguage = m_languages.contains(id) ? id : LANG_ENGLISH;
+		ApplyPreferredUiLanguage(static_cast<WORD>(m_nLanguage));
 	}
 
 	LRESULT OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
@@ -6364,17 +6356,6 @@ public:
 			m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
 			m_view.SetModify(FALSE);
 
-			// get default UI language, set checkmark in menu
-			if (m_nLanguage == 0)
-			{
-				LANGID langid = GetUserDefaultUILanguage();
-				m_nLanguage = langid & 0b0000000111111111;
-			}
-			if (m_languages.find(static_cast<WORD>(m_nLanguage)) == m_languages.end())
-			{
-				m_nLanguage = LANG_ENGLISH;
-			}
-			ApplyPreferredUiLanguage(static_cast<WORD>(m_nLanguage));
 			UpdateControlItemTexts();
 			CheckLanguage(static_cast<WORD>(m_nLanguage));
 			ApplyThemeToWindows();
