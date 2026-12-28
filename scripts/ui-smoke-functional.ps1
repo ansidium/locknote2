@@ -504,35 +504,47 @@ function Test-ButtonGesture {
     param([IntPtr]$Button, [string]$Name, [switch]$HoverOnly)
     $native = [LockNote2FunctionalSmokeNative]
     Assert-True ($native::IsWindowVisible($Button) -and $native::IsWindowEnabled($Button)) "$Name is unavailable."
-    $bounds = Get-WindowRectValue $Button
-    $center = [IntPtr]((($bounds.Bottom - $bounds.Top) -shr 1 -shl 16) -bor (($bounds.Right - $bounds.Left) -shr 1))
-    $before = Get-InputState $Button
-    $pressed = $native::BST_PUSHED
-    $transient = $pressed -bor $native::BST_HOT
-    # Synthetic hover may immediately receive a real WM_MOUSELEAVE. It must not move
-    # focus or press the button, and leaving must always clear transient state.
-    [void]$native::SendMessageW($Button, $native::WM_MOUSEMOVE, [IntPtr]::Zero, $center)
-    Assert-True (((Get-InputState $Button).Focus -eq $before.Focus) -and
-        ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name stole focus or pressed on hover."
-    [void]$native::SendMessageW($Button, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
-    Assert-True (((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed hot after mouse leave."
-    if ($HoverOnly) { return }
-
-    [void]$native::SendMessageW($Button, $native::WM_LBUTTONDOWN, [IntPtr]1, $center)
-    try {
-        Assert-True (((Get-InputState $Button).Capture -eq $Button) -and
-            ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -ne 0) "$Name failed to enter the pressed state and capture input."
-    }
-    finally {
-        # Releasing real capture via WM_CANCELMODE lets Windows deliver WM_CAPTURECHANGED.
-        [void]$native::SendMessageW($Button, $native::WM_CANCELMODE, [IntPtr]::Zero, [IntPtr]::Zero)
+    # Measure and send coordinates in the same DPI context.
+    Invoke-WithPerMonitorDpiContext {
+        $bounds = Get-WindowRectValue $Button
+        $center = [IntPtr]((($bounds.Bottom - $bounds.Top) -shr 1 -shl 16) -bor (($bounds.Right - $bounds.Left) -shr 1))
+        $before = Get-InputState $Button
+        $pressed = $native::BST_PUSHED
+        $transient = $pressed -bor $native::BST_HOT
+        # Synthetic hover may immediately receive a real WM_MOUSELEAVE. It must not move
+        # focus or press the button, and leaving must always clear transient state.
+        [void]$native::SendMessageW($Button, $native::WM_MOUSEMOVE, [IntPtr]::Zero, $center)
+        Assert-True (((Get-InputState $Button).Focus -eq $before.Focus) -and
+            ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name stole focus or pressed on hover."
         [void]$native::SendMessageW($Button, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
+        Assert-True (((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed hot after mouse leave."
+        if ($HoverOnly) { return }
+
+        [void]$native::SendMessageW($Button, $native::WM_LBUTTONDOWN, [IntPtr]1, $center)
+        try {
+            $capture = (Get-InputState $Button).Capture
+            Assert-True ($capture -eq $Button) "$Name did not capture input on press (expected $Button, got $capture)."
+            # Capture can deliver a move at the physical pointer's unrelated position.
+            # Drive the held pointer outside and back in without moving the system cursor.
+            $held = [IntPtr]1 # MK_LBUTTON
+            [void]$native::SendMessageW($Button, $native::WM_MOUSEMOVE, $held, [IntPtr](-1))
+            $outside = Get-ControlState $Button $native::BM_GETSTATE
+            Assert-True (($outside -band $pressed) -eq 0 -and (Get-InputState $Button).Capture -eq $Button) "$Name did not track drag-out (state $outside)."
+            [void]$native::SendMessageW($Button, $native::WM_MOUSEMOVE, $held, $center)
+            $inside = Get-ControlState $Button $native::BM_GETSTATE
+            Assert-True (($inside -band $pressed) -ne 0 -and (Get-InputState $Button).Capture -eq $Button) "$Name did not track drag-in (state $inside)."
+        }
+        finally {
+            # Releasing real capture via WM_CANCELMODE lets Windows deliver WM_CAPTURECHANGED.
+            [void]$native::SendMessageW($Button, $native::WM_CANCELMODE, [IntPtr]::Zero, [IntPtr]::Zero)
+            [void]$native::SendMessageW($Button, $native::WM_MOUSELEAVE, [IntPtr]::Zero, [IntPtr]::Zero)
+        }
+        Assert-True (((Get-InputState $Button).Capture -eq $before.Capture) -and
+            ((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed pressed or captured after cancellation."
+        [void]$native::SendMessageW($Button, $native::WM_LBUTTONUP, [IntPtr]::Zero, $center)
+        Assert-True ($native::IsWindowVisible($Button) -and (Get-InputState $Button).Capture -eq $before.Capture -and
+            ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name disappeared or stayed pressed after releasing the cancelled click."
     }
-    Assert-True (((Get-InputState $Button).Capture -eq $before.Capture) -and
-        ((Get-ControlState $Button $native::BM_GETSTATE) -band $transient) -eq 0) "$Name stayed pressed or captured after cancellation."
-    [void]$native::SendMessageW($Button, $native::WM_LBUTTONUP, [IntPtr]::Zero, $center)
-    Assert-True ($native::IsWindowVisible($Button) -and (Get-InputState $Button).Capture -eq $before.Capture -and
-        ((Get-ControlState $Button $native::BM_GETSTATE) -band $pressed) -eq 0) "$Name disappeared or stayed pressed after releasing the cancelled click."
 }
 
 function Save-InteractionShot {
