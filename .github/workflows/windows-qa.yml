@@ -59,8 +59,6 @@ jobs:
           Invoke-Retry -Name "vcpkg bootstrap" -Action {
             & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
           }
-          & "$vcpkgRoot\vcpkg.exe" integrate install
-          if ($LASTEXITCODE) { throw "vcpkg MSBuild integration failed" }
           "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $vcpkgRoot | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
@@ -68,3 +66,4 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/windows-qa.ps1 -SkipCppcheck
+          ./scripts/package-release.ps1

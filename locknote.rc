@@ -48,6 +48,9 @@ BEGIN
     "Z",            ID_EDIT_UNDO,           VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
     "H",            ID_EDIT_REPLACE_PANEL,        VIRTKEY, CONTROL, NOINVERT
+    "E",            ID_VIEW_MARKDOWN,       VIRTKEY, CONTROL, NOINVERT
+    "B",            ID_MARKDOWN_BOLD,       VIRTKEY, CONTROL, NOINVERT
+    "I",            ID_MARKDOWN_ITALIC,     VIRTKEY, CONTROL, NOINVERT
     "P",            ID_VIEW_COMMAND_PALETTE,      VIRTKEY, CONTROL, SHIFT, NOINVERT
     "O",            ID_FILE_OPEN,           VIRTKEY, CONTROL, NOINVERT
     "S",            ID_FILE_SAVE_AS,        VIRTKEY, SHIFT, CONTROL, NOINVERT
@@ -150,7 +153,7 @@ BEGIN
     BEGIN
         MENUITEM "Öffnen (.ln2)...\tCtrl+O", ID_FILE_OPEN
         MENUITEM "Speichern\tCtrl+S", ID_FILE_SAVE
-        MENUITEM "Kopie speichern...\tCtrl+Shift+S", ID_FILE_SAVE_AS
+        MENUITEM "Kopie speichern...\tStrg+Umschalt+S", ID_FILE_SAVE_AS
         MENUITEM SEPARATOR
         MENUITEM "&Passwort ändern...",        ID_FILE_CHANGEPASSWORD
         MENUITEM SEPARATOR
@@ -206,17 +209,11 @@ BEGIN
     BEGIN
         MENUITEM "Über Steganos &LockNote",    ID_APP_ABOUT
     END
-    MENUITEM SEPARATOR
-    POPUP "Steganos"
+    POPUP "Verschlüsselung"
     BEGIN
-        MENUITEM "Passwort-Manager",            ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Daten-Safe",                        ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite",               ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield",           ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Auf LockNote Updates prüfen", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
+        MENUITEM "Moderne Verschlüsselung (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Kompatible Verschlüsselung (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
     END
-    MENUITEM "Exklusives Angebot", ID_STEGANOS_LATESTOFFERS
 END
 
 
@@ -231,19 +228,19 @@ BEGIN
     IDS_INVALID_PASSWORD    "Sie haben ein ungültiges Passwort eingegeben."
     IDS_PASSWORD_CHANGED    "Das neue Passwort gilt nach dem Speichern."
     IDS_SAVE_CHANGES        "Möchten Sie Ihre Änderungen speichern?"
-    IDS_CANT_CONVERT        "Die Datei '%s' kann nicht konvertiert werden und wird übersprungen.\n\nEs können nur Dateien mit der Endung .txt konvertiert werden."
-    IDS_ASK_CONVERT_FILES   "Sie haben eine oder mehrere Dateien auf das Textfeld gezogen.\n\nMöchten Sie diese Dateien jetzt konvertieren?"
+    IDS_CANT_CONVERT        "„%s“ wurde übersprungen. LockNote kann nur aus .txt- und .md-Dateien verschlüsselte EXE-Kopien erstellen."
+    IDS_ASK_CONVERT_FILES   "Für jede .txt- oder .md-Datei eine verschlüsselte EXE-Kopie erstellen?\n\nDie Kopie wird im selben Ordner gespeichert. Das Original bleibt unverändert."
     IDS_TEXT_IS_ENCRYPTED   "Das Dokument enthält keinen Text und wird nicht verschlüsselt gespeichert."
-    IDS_WELCOME             "Schreiben Sie Ihre Notiz\r\nCtrl+S speichert sie in dieser EXE"
+    IDS_WELCOME             "Schreiben Sie Ihre Notiz\r\nStrg+S speichert sie in dieser EXE"
     IDS_PASSWORD            "Passwort:"
-    IDS_PASSWORD_REPEAT     "Passwort-Wiederholung:"
+    IDS_PASSWORD_REPEAT     "Passwort wiederholen:"
     IDS_CANCEL              "&Abbrechen"
 END
 
 STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® ist ein eingetragenes Warenzeichen in der Europäischen Union, den Vereinigten Staaten von Amerika, der Schweiz und anderen Ländern.\r\n\r\nDieses Programm ist freie Software. Sie können es unter den Bedingungen der GNU General Public License, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß Version 2 der Lizenz oder (nach Ihrer Option) jeder späteren Version.\r\n\r\nDie Veröffentlichung dieses Programms erfolgt in der Hoffnung, daß es Ihnen von Nutzen sein wird, aber OHNE IRGENDEINE GARANTIE, sogar ohne die implizite Garantie der MARKTREIFE oder der VERWENDBARKEIT FÜR EINEN BESTIMMTEN ZWECK. Details finden Sie in der GNU General Public License.\r\n\r\nSie sollten ein Exemplar der GNU General Public License zusammen mit diesem Programm erhalten haben. Falls nicht, schreiben Sie an die Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA."
-    IDS_ABOUT_TITLE         "Über Steganos LockNote 2"
+    IDS_ABOUT_TITLE         "Über LockNote 2"
     IDS_VISIT_WEBSITE       "Website &besuchen..."
 END
 
@@ -253,7 +250,7 @@ BEGIN
     IDS_ENTER_NEW_PASSWORD  "Passwort für diese Notiz erstellen"
     IDS_PASSWORD_MISMATCH   "Die von Ihnen angegebenen Passwörter stimmen nicht überein."
     IDS_PASSWORD_EMPTY      "Passwort eingeben"
-    IDS_CONVERT_DONE        "%i Datei(en) wurden konvertiert. Sie finden die verschlüsselten Dokumente im selben Ordner, wo sich die Originaldateien befinden."
+    IDS_CONVERT_DONE        "Verschlüsselte EXE-Kopien erstellt: %i. Sie liegen im selben Ordner wie die Originale."
     IDS_FIND_NOT_FOUND      "'%s' wurde nicht gefunden."
     IDS_STATUSBAR_STATS     "Zeilen %d    Zeichen %d    Position %d, %d"
 END
@@ -267,8 +264,8 @@ END
 STRINGTABLE
 BEGIN
     IDS_MENU_FILE           "&Datei"
-    IDS_MENUITEM_SAVEAS     "Kopie speichern...\tCtrl+Shift+S"
-    IDS_CHANGE_PASSWORD     "&Password ändern..."
+    IDS_MENUITEM_SAVEAS     "Kopie speichern...\tStrg+Umschalt+S"
+    IDS_CHANGE_PASSWORD     "&Passwort ändern..."
     IDS_MENUITEM_QUIT       "Beenden"
     IDS_MENU_EDIT           "&Bearbeiten"
     IDS_MENUITEM_UNDO       "&Rückgängig\tStrg+Z"
@@ -286,51 +283,47 @@ BEGIN
     IDS_MENU_FONT           "&Schriftart"
     IDS_MENU_FONT_SIZE      "Schrift&größe"
     IDS_MENU_LANGUAGE       "Sprache"
-    IDS_MENUITEM_FINDPREVIOUS "Vorherige suchen\tShift+F3"
-    IDS_MENUITEM_REPLACE_PANEL "Ersetzen...\tCtrl+H"
+    IDS_MENUITEM_FINDPREVIOUS "Vorherigen Treffer suchen\tUmschalt+F3"
+    IDS_MENUITEM_REPLACE_PANEL "Ersetzen...\tStrg+H"
     IDS_MENU_THEME "Design"
     IDS_THEME_SYSTEM "Systemstandard"
     IDS_THEME_LIGHT "Hell"
     IDS_THEME_DARK "Dunkel"
-    IDS_MENU_ENCRYPTION "Verschluesselung"
-    IDS_ENCRYPTION_MODERN "Moderne Verschluesselung (scrypt)"
-    IDS_ENCRYPTION_COMPATIBILITY "Kompatible Verschluesselung (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "Gross-/Kleinschreibung beachten"
-    IDS_FIND_WRAP "Am Ende fortsetzen"
+    IDS_MENU_ENCRYPTION "Verschlüsselung"
+    IDS_ENCRYPTION_MODERN "Moderne Verschlüsselung (scrypt)"
+    IDS_ENCRYPTION_COMPATIBILITY "Kompatible Verschlüsselung (PBKDF2-SHA256)"
+    IDS_FIND_MATCH_CASE "Groß-/Kleinschreibung beachten"
+    IDS_FIND_WRAP "Am Anfang fortsetzen"
     IDS_FIND_REPLACE "Ersetzen"
     IDS_FIND_REPLACE_ALL "Alle ersetzen"
     IDS_FIND_CUE "Suchen"
     IDS_REPLACE_CUE "Ersetzen"
     IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Ersetzen ein- oder ausblenden"
-    IDS_FIND_NEXT_TOOLTIP "Naechste Fundstelle"
+    IDS_FIND_NEXT_TOOLTIP "Nächste Fundstelle"
     IDS_FIND_PREVIOUS_TOOLTIP "Vorherige Fundstelle"
     IDS_FIND_OPTIONS_TOOLTIP "Suchoptionen"
-    IDS_FIND_CLOSE_TOOLTIP "Suche schliessen"
+    IDS_FIND_CLOSE_TOOLTIP "Suche schließen"
     IDS_FIND_INPUT_TOOLTIP "Suchtext"
     IDS_REPLACE_INPUT_TOOLTIP "Ersetzungstext"
     IDS_PASSWORD_HIDE "Passwort ausblenden"
     IDS_ABOUT_FORK "Unabhängige Version von Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Markdown-Vorschau\tStrg+E"
+    IDS_MARKDOWN_FAILED "Vorschau nicht verfügbar. Der Quelltext bleibt unverändert."
     IDS_PASSWORD_SHOW "Passwort anzeigen"
     IDS_PASSWORD_CAPS_LOCK "Feststelltaste ist aktiviert"
-    IDS_PASSWORD_READY "Passwoerter stimmen ueberein"
+    IDS_PASSWORD_READY "Passwörter stimmen überein"
     IDS_COMMAND_PALETTE_TITLE "Befehlspalette"
     IDS_COMMAND_PALETTE_CUE "Befehl suchen"
     IDS_COMMAND_PALETTE_NO_RESULTS "Keine Befehle gefunden"
     IDS_FIND_STATUS_NO_MATCHES "Keine Treffer"
     IDS_FIND_STATUS_COUNT "%d/%d"
-    IDS_OPEN_DOCUMENT "Öffnen (.ln2)...\tCtrl+O"
-    IDS_SAVE_DOCUMENT "Speichern\tCtrl+S"
+    IDS_OPEN_DOCUMENT "Öffnen (.ln2)...\tStrg+O"
+    IDS_SAVE_DOCUMENT "Speichern\tStrg+S"
     IDS_SAVE_FAILED "Speichern fehlgeschlagen. Prüfen Sie den Schreibzugriff oder speichern Sie eine Kopie."
     IDS_OPEN_FAILED "Die Datei konnte nicht geöffnet werden. Prüfen Sie Datei und Passwort."
     IDS_DOCUMENT_CHANGED "Die Datei wurde außerhalb des Editors geändert. Speichern Sie eine Kopie."
     IDS_EXPORT_PLAINTEXT "Diese Textdatei wird ohne Passwort gespeichert. Fortfahren?"
     IDS_MENU_HELP           "&Hilfe"
-    IDS_MENUITEM_SPM        "Passwort-Manager"
-    IDS_MENUITEM_SAFE       "Daten-Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Exklusives Angebot"
-    IDS_MENUITEM_CHECKUPDATE "Auf LockNote Updates prüfen"
 END
 
 STRINGTABLE
@@ -485,17 +478,11 @@ BEGIN
     BEGIN
         MENUITEM "&About Steganos LockNote 2",  ID_APP_ABOUT
     END
-    MENUITEM SEPARATOR
-    POPUP "Steganos"
+    POPUP "Encryption"
     BEGIN
-        MENUITEM "Password Manager",            ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Data Safe",                        ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite",               ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield",           ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Check for LockNote Updates",  ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
+        MENUITEM "Modern encryption (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Compatibility encryption (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
     END
-    MENUITEM "Exclusive offer", ID_STEGANOS_LATESTOFFERS
 END
 
 
@@ -583,15 +570,15 @@ END
 STRINGTABLE
 BEGIN
     IDR_MAINFRAME           "Steganos LockNote 2"
-    IDS_INVALID_PASSWORD    "You supplied an invalid password."
+    IDS_INVALID_PASSWORD    "Incorrect password."
     IDS_PASSWORD_CHANGED    "The new password takes effect when you save."
     IDS_SAVE_CHANGES        "Do you want to save your changes?"
-    IDS_CANT_CONVERT        "The file '%s' can not be converted and will be skipped.\n\nOnly files with the extension .txt can be converted."
-    IDS_ASK_CONVERT_FILES   "You dropped one or several files onto this document.\n\nDo you want to convert these files?"
+    IDS_CANT_CONVERT        "Skipped “%s”. LockNote can only create encrypted EXE copies of .txt and .md files."
+    IDS_ASK_CONVERT_FILES   "Create an encrypted EXE copy of each .txt or .md file?\n\nEach copy will be saved alongside the original. The original files will stay unchanged."
     IDS_TEXT_IS_ENCRYPTED   "There is no text in the exported document.\nThe document will not be encrypted."
     IDS_WELCOME             "Start writing\r\nCtrl+S saves your note inside this EXE"
     IDS_PASSWORD            "Password:"
-    IDS_PASSWORD_REPEAT     "Repeat Password:"
+    IDS_PASSWORD_REPEAT     "Repeat password:"
     IDS_CANCEL              "&Cancel"
 END
 
@@ -606,9 +593,9 @@ STRINGTABLE
 BEGIN
     IDS_ENTER_PASSWORD      "Enter the password to open this note"
     IDS_ENTER_NEW_PASSWORD  "Create a password for this note"
-    IDS_PASSWORD_MISMATCH   "The passwords which you have entered do not match."
+    IDS_PASSWORD_MISMATCH   "Passwords do not match."
     IDS_PASSWORD_EMPTY      "Enter a password"
-    IDS_CONVERT_DONE        "%i file(s) have been converted. You find the encrypted documents where the original files are residing."
+    IDS_CONVERT_DONE        "Created %i encrypted EXE file(s) alongside the originals."
     IDS_FIND_NOT_FOUND      "'%s' could not be found."
     IDS_STATUSBAR_STATS     "Lines %d    Characters %d    Position %d, %d"
 END
@@ -643,8 +630,8 @@ BEGIN
     IDS_MENU_LANGUAGE       "Language"
     IDS_MENUITEM_FINDPREVIOUS "Find previous\tShift+F3"
     IDS_MENUITEM_REPLACE_PANEL "Replace...\tCtrl+H"
-    IDS_MENU_THEME "Apparence"
-    IDS_THEME_SYSTEM "Automatiskt"
+    IDS_MENU_THEME "Theme"
+    IDS_THEME_SYSTEM "Use system setting"
     IDS_THEME_LIGHT "Light"
     IDS_THEME_DARK "Dark"
     IDS_MENU_ENCRYPTION "Encryption"
@@ -665,6 +652,8 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Replacement text"
     IDS_PASSWORD_HIDE "Hide password"
     IDS_ABOUT_FORK "Independent fork of Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Markdown preview\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Preview unavailable. Your source text is unchanged."
     IDS_PASSWORD_SHOW "Show password"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock is on"
     IDS_PASSWORD_READY "Passwords match"
@@ -680,12 +669,6 @@ BEGIN
     IDS_DOCUMENT_CHANGED "The file changed on disk. Save a copy to keep your edits."
     IDS_EXPORT_PLAINTEXT "This text file will have no password. Continue?"
     IDS_MENU_HELP           "&Help"
-    IDS_MENUITEM_SPM        "Password Manager"
-    IDS_MENUITEM_SAFE       "Data Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Exclusive offer"
-    IDS_MENUITEM_CHECKUPDATE "Check for LockNote Updates"
 END
 
 STRINGTABLE
@@ -790,7 +773,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Quitter",                    ID_APP_EXIT
     END
-    POPUP "&Edition"
+    POPUP "&Édition"
     BEGIN
         MENUITEM "&Annuler\tCtrl+Z",            ID_EDIT_UNDO
         MENUITEM SEPARATOR
@@ -840,17 +823,11 @@ BEGIN
     BEGIN
         MENUITEM "&A propos de Steganos LockNote 2", ID_APP_ABOUT
     END
-        MENUITEM SEPARATOR
-        POPUP "Steganos"
-        BEGIN
-        MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Data Safe", ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Rechercher les mises à jour", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-        END
-        MENUITEM "Offre exclusive", ID_STEGANOS_LATESTOFFERS
+    POPUP "Chiffrement"
+    BEGIN
+        MENUITEM "Chiffrement moderne (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Chiffrement compatible (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -890,9 +867,9 @@ BEGIN
     IDR_MAINFRAME           "Steganos LockNote 2"
     IDS_INVALID_PASSWORD    "Vous avez fourni un mot de passe invalide."
     IDS_PASSWORD_CHANGED    "Le nouveau mot de passe prendra effet à l’enregistrement."
-    IDS_SAVE_CHANGES        "Voulez-vous sauvegarder vos modifications?"
-    IDS_CANT_CONVERT        "Le fichier '%s' ne peut être converti et sera ignoré.\n\nSeuls les fichiers avec l'extension .txt peuvent être convertis."
-    IDS_ASK_CONVERT_FILES   "Vous avez glissé un ou plusieurs fichiers sur ce document.\n\nSouhaitez-vous convertir ces fichiers ?"
+    IDS_SAVE_CHANGES        "Enregistrer les modifications ?"
+    IDS_CANT_CONVERT        "« %s » a été ignoré. LockNote ne peut créer de copies EXE chiffrées qu’à partir de fichiers .txt ou .md."
+    IDS_ASK_CONVERT_FILES   "Créer une copie EXE chiffrée de chaque fichier .txt ou .md ?\n\nChaque copie sera enregistrée dans le même dossier que l’original. Les originaux resteront intacts."
     IDS_TEXT_IS_ENCRYPTED   "Il n'y a pas de texte dans le document exporté.\nLe document ne sera pas encrypté."
     IDS_WELCOME             "Commencez à écrire\r\nCtrl+S enregistre la note dans cet EXE"
     IDS_PASSWORD            "Mot de passe :"
@@ -903,7 +880,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® est une marque déposée dans l'Union Européenne, les Etats-Unis d'Amérique, la Suisse et autres pays.\r\n\r\nCe programme est un logiciel libre; vous pouvez le re-distribuer et/ou le modifier selon les termes de la 'General Public License' de GNU publiée par la 'Free Software Foundation'; version 2 de la licence, ou (à votre convenance) toute autre version ultérieure.\r\n\r\nCe programme est distribué avec l'espoir qu'il vous sera utile, mais SANS AUCUNE GARANTIE; également sans même la garantie implicite d'être COMMERCIALISABLE ou de correspondre à un USAGE SPECIFIQUE. Voyez la 'General Public License' de GNU pour plus de détails.\r\n\r\nVous devriez avoir reçu une copie de la 'General Public License' de GNU fournie avec ce programme; dans le cas contraire, vous pouvez écrire à : Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-    IDS_ABOUT_TITLE         "Sur Steganos LockNote 2"
+    IDS_ABOUT_TITLE         "À propos de LockNote 2"
     IDS_VISIT_WEBSITE       "&Visiter le site Internet..."
     IDS_CHANGE_PASSWORD     "Changer le mot de passe..."
 END
@@ -914,7 +891,7 @@ BEGIN
     IDS_ENTER_NEW_PASSWORD  "Créez un mot de passe pour cette note"
     IDS_PASSWORD_MISMATCH   "Les mots de passe que vous avez tapés ne correspondent pas."
     IDS_PASSWORD_EMPTY      "Saisissez un mot de passe"
-    IDS_CONVERT_DONE        "%i fichier(s) converti(s). Vous trouverez les documents encryptés là où les fichiers d'origine sont situés."
+    IDS_CONVERT_DONE        "Copies EXE chiffrées créées : %i. Elles se trouvent dans le même dossier que les originaux."
     IDS_FIND_NOT_FOUND      "'%s' introuvable."
     IDS_STATUSBAR_STATS     "Lignes %d    Caractères %d    Position %d, %d"
 END
@@ -930,7 +907,7 @@ BEGIN
     IDS_MENU_FILE           "&Fichier"
     IDS_MENUITEM_SAVEAS     "Enregistrer une copie...\tCtrl+Shift+S"
     IDS_MENUITEM_QUIT       "&Quitter"
-    IDS_MENU_EDIT           "&Edition"
+    IDS_MENU_EDIT           "&Édition"
     IDS_MENUITEM_UNDO       "&Annuler\tCtrl+Z"
     IDS_MENUITEM_CUT        "&Couper\tCtrl+X"
     IDS_MENUITEM_COPY       "Co&pier\tCtrl+C"
@@ -946,36 +923,38 @@ BEGIN
     IDS_MENU_FONT           "&Police"
     IDS_MENU_FONT_SIZE      "&Taille de police"
     IDS_MENU_LANGUAGE       "Langue"
-    IDS_MENUITEM_FINDPREVIOUS "Rechercher precedent\tShift+F3"
+    IDS_MENUITEM_FINDPREVIOUS "Rechercher le précédent\tShift+F3"
     IDS_MENUITEM_REPLACE_PANEL "Remplacer...\tCtrl+H"
-    IDS_MENU_THEME "Theme"
-    IDS_THEME_SYSTEM "Systeme"
+    IDS_MENU_THEME "Thème"
+    IDS_THEME_SYSTEM "Système"
     IDS_THEME_LIGHT "Clair"
     IDS_THEME_DARK "Sombre"
     IDS_MENU_ENCRYPTION "Chiffrement"
     IDS_ENCRYPTION_MODERN "Chiffrement moderne (scrypt)"
     IDS_ENCRYPTION_COMPATIBILITY "Chiffrement compatible (PBKDF2-SHA256)"
     IDS_FIND_MATCH_CASE "Respecter la casse"
-    IDS_FIND_WRAP "Reprendre au debut"
+    IDS_FIND_WRAP "Reprendre au début"
     IDS_FIND_REPLACE "Remplacer"
     IDS_FIND_REPLACE_ALL "Tout remplacer"
     IDS_FIND_CUE "Rechercher"
     IDS_REPLACE_CUE "Remplacer"
-    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Afficher ou masquer remplacer"
-    IDS_FIND_NEXT_TOOLTIP "Rechercher suivant"
-    IDS_FIND_PREVIOUS_TOOLTIP "Rechercher precedent"
+    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Afficher ou masquer le champ de remplacement"
+    IDS_FIND_NEXT_TOOLTIP "Rechercher le suivant"
+    IDS_FIND_PREVIOUS_TOOLTIP "Rechercher le précédent"
     IDS_FIND_OPTIONS_TOOLTIP "Options de recherche"
     IDS_FIND_CLOSE_TOOLTIP "Fermer la recherche"
-    IDS_FIND_INPUT_TOOLTIP "Texte a rechercher"
+    IDS_FIND_INPUT_TOOLTIP "Texte à rechercher"
     IDS_REPLACE_INPUT_TOOLTIP "Texte de remplacement"
     IDS_PASSWORD_HIDE "Masquer le mot de passe"
     IDS_ABOUT_FORK "Version indépendante de Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Aperçu Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Aperçu indisponible. Le texte reste intact."
     IDS_PASSWORD_SHOW "Afficher le mot de passe"
-    IDS_PASSWORD_CAPS_LOCK "Verr. maj active"
+    IDS_PASSWORD_CAPS_LOCK "Verr. maj. activé"
     IDS_PASSWORD_READY "Mots de passe identiques"
     IDS_COMMAND_PALETTE_TITLE "Palette de commandes"
     IDS_COMMAND_PALETTE_CUE "Rechercher une commande"
-    IDS_COMMAND_PALETTE_NO_RESULTS "Aucune commande trouvee"
+    IDS_COMMAND_PALETTE_NO_RESULTS "Aucune commande trouvée"
     IDS_FIND_STATUS_NO_MATCHES "Aucune occurrence"
     IDS_FIND_STATUS_COUNT "%d/%d"
     IDS_OPEN_DOCUMENT "Ouvrir (.ln2)...\tCtrl+O"
@@ -985,12 +964,6 @@ BEGIN
     IDS_DOCUMENT_CHANGED "Le fichier a changé sur le disque. Enregistrez une copie."
     IDS_EXPORT_PLAINTEXT "Ce fichier texte sera enregistré sans mot de passe. Continuer ?"
     IDS_MENU_HELP           "&Aide"
-    IDS_MENUITEM_SPM        "Password Manager"
-    IDS_MENUITEM_SAFE       "Data Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Offre exclusive"
-    IDS_MENUITEM_CHECKUPDATE "Rechercher les mises à jour"
 END
 
 STRINGTABLE
@@ -1104,13 +1077,13 @@ BEGIN
         MENUITEM "&Plakken\tCtrl+V",            ID_EDIT_PASTE
         MENUITEM SEPARATOR
         MENUITEM "&Zoeken...\tCtrl+F",          ID_EDIT_FIND
-        MENUITEM "Volgende &Zoeken\tF3",        ID_EDIT_FINDNEXT
+        MENUITEM "Volgende &zoeken\tF3",        ID_EDIT_FINDNEXT
         MENUITEM SEPARATOR
         MENUITEM "Selecteer &Alles\tCtrl+A",    ID_EDIT_SELECT_ALL
     END
-    POPUP "B&ekijken"
+    POPUP "B&eeld"
     BEGIN
-        POPUP "&Letter"
+        POPUP "&Lettertype"
         BEGIN
             MENUITEM "Arial",                       ID_FONT_ARIAL
             MENUITEM "Cascadia Code",               ID_FONT_CASCADIA_CODE
@@ -1145,17 +1118,11 @@ BEGIN
     BEGIN
         MENUITEM "&Over Steganos Locknote 2",   ID_APP_ABOUT
     END
-        MENUITEM SEPARATOR
-        POPUP "Steganos"
-        BEGIN
-        MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Data Safe", ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Zoeken naar updates", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-        END
-        MENUITEM "Exclusief aanbod", ID_STEGANOS_LATESTOFFERS
+    POPUP "Versleuteling"
+    BEGIN
+        MENUITEM "Moderne versleuteling (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Compatibele versleuteling (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -1196,8 +1163,8 @@ BEGIN
     IDS_INVALID_PASSWORD    "U heeft een verkeerd wachtwoord ingevoerd."
     IDS_PASSWORD_CHANGED    "Het nieuwe wachtwoord geldt na het opslaan."
     IDS_SAVE_CHANGES        "Wilt u de wijzigingen opslaan?"
-    IDS_CANT_CONVERT        "Het bestand '%s' kan niet geconverteerd worden en zal worden overgeslagen.\n\nAlleen bestanden met de extensie .txt kunnen worden geconverteerd."
-    IDS_ASK_CONVERT_FILES   "U heeft verschillende bestanden toegevoegd.\n\nWilt u deze bestanden converteren?"
+    IDS_CANT_CONVERT        "‘%s’ is overgeslagen. LockNote kan alleen van .txt- en .md-bestanden een versleutelde EXE-kopie maken."
+    IDS_ASK_CONVERT_FILES   "Van elk .txt- of .md-bestand een versleutelde EXE-kopie maken?\n\nElke kopie komt in dezelfde map als het origineel. De originele bestanden blijven ongewijzigd."
     IDS_TEXT_IS_ENCRYPTED   "Er is geen tekst in het bestand.\nHet document zal niet worden versleuteld."
     IDS_WELCOME             "Begin met schrijven\r\nCtrl+S bewaart de notitie in dit EXE-bestand"
     IDS_PASSWORD            "Wachtwoord:"
@@ -1208,7 +1175,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH.\r\n\r\nSteganos® is een geregistreerd merk in de Europese Unie, de Verenigde Staten van Amerika, Zwitserland en andere landen.\r\n\r\nDit programma is gratis software; u kunt het opnieuw uitgeven en/of het programma aanpassen onder de termen van de GNU General Public License gepubliceerd onder de Free Software Foundation; onder de tweede versie, of (uw keuze) latere versies.\r\n\r\nDit programma is uitgegeven in de hoop dat het handig zal zijn, maar ZONDER ENIGE GARANTIE; zonder zelfs de inbegrepen garantie van MERCHANTABILITY of GESCHIKTHEID VOOR PARTICULIER GEBRUIK. Zie de GNU General Public License voor meer details.\r\n\r\nU zou een kopie van de GNU General Public License moeten hebben gekregen met dit programma; zo niet, schijf naar de Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-    IDS_ABOUT_TITLE         "Over Steganos LockNote 2"
+    IDS_ABOUT_TITLE         "Over LockNote 2"
     IDS_VISIT_WEBSITE       "&Bezoek Website..."
 END
 
@@ -1216,9 +1183,9 @@ STRINGTABLE
 BEGIN
     IDS_ENTER_PASSWORD      "Voer het wachtwoord in om de notitie te openen"
     IDS_ENTER_NEW_PASSWORD  "Maak een wachtwoord voor deze notitie"
-    IDS_PASSWORD_MISMATCH   "U heeft een incorrect wachtwoord ingevoerd."
+    IDS_PASSWORD_MISMATCH   "De wachtwoorden komen niet overeen."
     IDS_PASSWORD_EMPTY      "Voer een wachtwoord in"
-    IDS_CONVERT_DONE        "%i bestand(en) zijn geconverteerd. De versleutelde bestanden vindt u op de plaats waar ook de orginele bestanden staan."
+    IDS_CONVERT_DONE        "Aantal versleutelde EXE-kopieën: %i. Ze staan in dezelfde map als de originele bestanden."
     IDS_FIND_NOT_FOUND      "'%s' kon niet worden gevonden."
     IDS_STATUSBAR_STATS     "Regels %d    Tekens %d    Positie %d, %d"
 END
@@ -1241,14 +1208,14 @@ BEGIN
     IDS_MENUITEM_COPY       "&Kopiëren\tCtrl+C"
     IDS_MENUITEM_PASTE      "&Plakken\tCtrl+V"
     IDS_MENUITEM_FIND       "&Zoeken...\tCtrl+F"
-    IDS_MENUITEM_FINDNEXT   "Volgende &Zoeken\tF3"
+    IDS_MENUITEM_FINDNEXT   "Volgende &zoeken\tF3"
     IDS_MENUITEM_SELECT_ALL "Selecteer &Alles\tCtrl+A"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_MENU_VIEW           "B&ekijken"
-    IDS_MENU_FONT           "&Letter"
+    IDS_MENU_VIEW           "B&eeld"
+    IDS_MENU_FONT           "&Lettertype"
     IDS_MENU_FONT_SIZE      "&Lettergrootte"
     IDS_MENU_LANGUAGE       "Taal"
     IDS_MENUITEM_FINDPREVIOUS "Vorige zoeken\tShift+F3"
@@ -1275,6 +1242,8 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Vervangingstekst"
     IDS_PASSWORD_HIDE "Wachtwoord verbergen"
     IDS_ABOUT_FORK "Onafhankelijke versie van Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Markdown-voorbeeld\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Voorbeeld niet beschikbaar. De tekst is ongewijzigd."
     IDS_PASSWORD_SHOW "Wachtwoord tonen"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock staat aan"
     IDS_PASSWORD_READY "Wachtwoorden komen overeen"
@@ -1290,12 +1259,6 @@ BEGIN
     IDS_DOCUMENT_CHANGED "Het bestand op schijf is gewijzigd. Sla een kopie op."
     IDS_EXPORT_PLAINTEXT "Dit tekstbestand krijgt geen wachtwoord. Doorgaan?"
     IDS_MENU_HELP           "&Help"
-    IDS_MENUITEM_SPM        "Password Manager"
-    IDS_MENUITEM_SAFE       "Data Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Exclusief aanbod"
-    IDS_MENUITEM_CHECKUPDATE "Controleren op updates"
 END
 
 STRINGTABLE
@@ -1450,17 +1413,11 @@ BEGIN
     BEGIN
         MENUITEM "&Acerca de Steganos LockNote 2", ID_APP_ABOUT
     END
-        MENUITEM SEPARATOR
-        POPUP "Steganos"
-        BEGIN
-        MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Data Safe", ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Buscar actualizaciones", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-        END
-        MENUITEM "Oferta exclusiva", ID_STEGANOS_LATESTOFFERS
+    POPUP "Cifrado"
+    BEGIN
+        MENUITEM "Cifrado moderno (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Cifrado compatible (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -1501,8 +1458,8 @@ BEGIN
     IDS_INVALID_PASSWORD    "La contraseña no es válida."
     IDS_PASSWORD_CHANGED    "La nueva contraseña se aplicará al guardar."
     IDS_SAVE_CHANGES        "¿Desea guardar los cambios?"
-    IDS_CANT_CONVERT        "El archivo '%s' no se puede convertir y se omitirá.\n\nSolamente se pueden convertir los archivos con la extensión .txt."
-    IDS_ASK_CONVERT_FILES   "Ha colocado uno o más archivos en este documento.\n\n¿Desea convertir estos archivos?"
+    IDS_CANT_CONVERT        "Se ha omitido «%s». LockNote solo puede crear copias EXE cifradas de archivos .txt y .md."
+    IDS_ASK_CONVERT_FILES   "¿Crear una copia EXE cifrada de cada archivo .txt o .md?\n\nCada copia se guardará en la misma carpeta que el original. Los archivos originales no se modificarán."
     IDS_TEXT_IS_ENCRYPTED   "El documento exportado no contiene texto.\nEl documento no se codificará."
     IDS_WELCOME             "Empieza a escribir\r\nCtrl+S guarda la nota en este EXE"
     IDS_PASSWORD            "Contraseña:"
@@ -1513,7 +1470,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® es una marca comercial registrada en la Unión Europea, en los Estados Unidos de América, en Suiza y en otros países.\r\n\r\nEste programa es un software gratuito; usted puede redistribuirlo y modificarlo bajo los términos de la Licencia Pública General GNU publicada por Free Software Foundation; ya sea la versión 2 de la licencia o cualquier versión posterior (a su discreción).\r\n\r\nEste programa se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA; no incluye ni siguiera la garantía implícita de COMERCIABILIDAD o ADECUACIÓN PARA UN FIN PARTICULAR. Consulte la Licencia Pública General GNU para obtener más detalles.\r\n\r\nDebería haber recibido una copia de la Licencia Pública General GNU junto con este programa; si no la recibió, escriba a Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-    IDS_ABOUT_TITLE         "Sobre Steganos LockNote 2"
+    IDS_ABOUT_TITLE         "Acerca de LockNote 2"
     IDS_VISIT_WEBSITE       "&Visite el sitio Web..."
 END
 
@@ -1523,7 +1480,7 @@ BEGIN
     IDS_ENTER_NEW_PASSWORD  "Crea una contraseña para esta nota"
     IDS_PASSWORD_MISMATCH   "Las contraseñas escritas no coinciden."
     IDS_PASSWORD_EMPTY      "Introduce una contraseña"
-    IDS_CONVERT_DONE        "Se ha(n) convertido %i archivo(s). Los documentos codificados se encuentran donde residen los archivos originales."
+    IDS_CONVERT_DONE        "Copias EXE cifradas creadas: %i. Están en la misma carpeta que los originales."
     IDS_FIND_NOT_FOUND      "'%s' no pudo ser encontrado."
     IDS_STATUSBAR_STATS     "Líneas %d    Caracteres %d    Posición %d, %d"
 END
@@ -1542,7 +1499,7 @@ BEGIN
     IDS_MENUITEM_QUIT       "&Salir"
     IDS_MENU_EDIT           "&Editar"
     IDS_MENUITEM_UNDO       "&Deshacer\tCtrl+Z"
-    IDS_MENUITEM_CUT        "Cu&t\tCtrl+X"
+    IDS_MENUITEM_CUT        "Cor&tar\tCtrl+X"
     IDS_MENUITEM_COPY       "&Copiar\tCtrl+C"
     IDS_MENUITEM_PASTE      "&Pegar\tCtrl+V"
     IDS_MENUITEM_FIND       "&Buscar...\tCtrl+F"
@@ -1565,7 +1522,7 @@ BEGIN
     IDS_MENU_ENCRYPTION "Cifrado"
     IDS_ENCRYPTION_MODERN "Cifrado moderno (scrypt)"
     IDS_ENCRYPTION_COMPATIBILITY "Cifrado compatible (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "Distinguir mayusculas"
+    IDS_FIND_MATCH_CASE "Distinguir mayúsculas y minúsculas"
     IDS_FIND_WRAP "Continuar desde el inicio"
     IDS_FIND_REPLACE "Reemplazar"
     IDS_FIND_REPLACE_ALL "Reemplazar todo"
@@ -1574,15 +1531,17 @@ BEGIN
     IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Mostrar u ocultar reemplazo"
     IDS_FIND_NEXT_TOOLTIP "Buscar siguiente"
     IDS_FIND_PREVIOUS_TOOLTIP "Buscar anterior"
-    IDS_FIND_OPTIONS_TOOLTIP "Opciones de busqueda"
-    IDS_FIND_CLOSE_TOOLTIP "Cerrar busqueda"
-    IDS_FIND_INPUT_TOOLTIP "Texto de busqueda"
+    IDS_FIND_OPTIONS_TOOLTIP "Opciones de búsqueda"
+    IDS_FIND_CLOSE_TOOLTIP "Cerrar búsqueda"
+    IDS_FIND_INPUT_TOOLTIP "Texto de búsqueda"
     IDS_REPLACE_INPUT_TOOLTIP "Texto de reemplazo"
     IDS_PASSWORD_HIDE "Ocultar contraseña"
     IDS_ABOUT_FORK "Versión independiente de Steganos LockNote 2"
-    IDS_PASSWORD_SHOW "Mostrar contrasena"
-    IDS_PASSWORD_CAPS_LOCK "Bloq Mayus activado"
-    IDS_PASSWORD_READY "Las contrasenas coinciden"
+    IDS_MARKDOWN_PREVIEW "Vista previa de Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Vista previa no disponible. El texto sigue intacto."
+    IDS_PASSWORD_SHOW "Mostrar contraseña"
+    IDS_PASSWORD_CAPS_LOCK "Bloq Mayús activado"
+    IDS_PASSWORD_READY "Las contraseñas coinciden"
     IDS_COMMAND_PALETTE_TITLE "Paleta de comandos"
     IDS_COMMAND_PALETTE_CUE "Buscar comandos"
     IDS_COMMAND_PALETTE_NO_RESULTS "No hay comandos"
@@ -1595,12 +1554,6 @@ BEGIN
     IDS_DOCUMENT_CHANGED "El archivo ha cambiado en el disco. Guarde una copia."
     IDS_EXPORT_PLAINTEXT "El archivo de texto se guardará sin contraseña. ¿Continuar?"
     IDS_MENU_HELP           "Ay&uda"
-    IDS_MENUITEM_SPM        "Password Manager"
-    IDS_MENUITEM_SAFE       "Data Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Oferta exclusiva"
-    IDS_MENUITEM_CHECKUPDATE "Buscar actualizaciones"
 END
 
 STRINGTABLE
@@ -1701,7 +1654,7 @@ MENUITEM "Salva una copia...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Cambia password...", ID_FILE_CHANGEPASSWORD
 MENUITEM SEPARATOR
-MENUITEM "Uscita", ID_APP_EXIT
+MENUITEM "Esci", ID_APP_EXIT
 END
 POPUP "Modifica"
 BEGIN
@@ -1712,11 +1665,11 @@ MENUITEM "Copia\tCtrl+C", ID_EDIT_COPY
 MENUITEM "Incolla\tCtrl+V", ID_EDIT_PASTE
 MENUITEM SEPARATOR
 MENUITEM "Trova...\tCtrl+F", ID_EDIT_FIND
-MENUITEM "Trova il prossimo\tF3", ID_EDIT_FINDNEXT
+MENUITEM "Trova successivo\tF3", ID_EDIT_FINDNEXT
 MENUITEM SEPARATOR
-MENUITEM "Seleziona tutti\tCtrl+A", ID_EDIT_SELECT_ALL
+MENUITEM "Seleziona tutto\tCtrl+A", ID_EDIT_SELECT_ALL
 END
-POPUP "Vista"
+POPUP "Visualizza"
 BEGIN
 POPUP "Carattere"
 BEGIN
@@ -1753,17 +1706,11 @@ POPUP "Aiuto"
 BEGIN
 MENUITEM "&About Steganos LockNote 2", ID_APP_ABOUT
 END
-MENUITEM SEPARATOR
-POPUP "Steganos"
-BEGIN
-MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-MENUITEM "Data Safe", ID_STEGANOS_SAFE
-MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-MENUITEM SEPARATOR
-MENUITEM "Verifica degli aggiornamenti di LockNote", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-END
-MENUITEM "Offerta esclusiva", ID_STEGANOS_LATESTOFFERS
+    POPUP "Crittografia"
+    BEGIN
+        MENUITEM "Crittografia moderna (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Crittografia compatibile (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -1853,9 +1800,9 @@ BEGIN
     IDR_MAINFRAME           "Steganos LockNote 2"
     IDS_INVALID_PASSWORD    "È stata fornita una password non valida."
     IDS_PASSWORD_CHANGED    "La nuova password avrà effetto al salvataggio."
-    IDS_SAVE_CHANGES        "Volete salvare le modifiche?"
-    IDS_CANT_CONVERT        "Il file '%s' non può essere convertito e verrà saltato.\n\nSolo i file con estensione .txt possono essere convertiti."
-    IDS_ASK_CONVERT_FILES   "Sono stati inseriti uno o più file in questo documento.\n\nDesiderate convertire questi file?"
+    IDS_SAVE_CHANGES        "Salvare le modifiche?"
+    IDS_CANT_CONVERT        "Il file «%s» è stato ignorato. LockNote può creare copie EXE cifrate solo di file .txt e .md."
+    IDS_ASK_CONVERT_FILES   "Creare una copia EXE cifrata di ogni file .txt o .md?\n\nOgni copia verrà salvata nella stessa cartella del file originale. Gli originali rimarranno invariati."
     IDS_TEXT_IS_ENCRYPTED   "Non c'è testo nel documento esportato. \nIl documento non viene crittografato."
     IDS_WELCOME             "Inizia a scrivere\r\nCtrl+S salva la nota in questo EXE"
     IDS_PASSWORD            "Password:"
@@ -1866,7 +1813,7 @@ END
 STRINGTABLE
 BEGIN
     IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-    IDS_ABOUT_TITLE         "About LockNote 2"
+    IDS_ABOUT_TITLE         "Informazioni su LockNote 2"
     IDS_VISIT_WEBSITE       "&Visita il sito web..."
 END
 
@@ -1876,7 +1823,7 @@ BEGIN
     IDS_ENTER_NEW_PASSWORD  "Crea una password per questa nota"
     IDS_PASSWORD_MISMATCH   "Le password inserite non corrispondono."
     IDS_PASSWORD_EMPTY      "Inserisci una password"
-    IDS_CONVERT_DONE        "I file %i sono stati convertiti. I documenti criptati si trovano nel luogo in cui risiedono i file originali."
+    IDS_CONVERT_DONE        "Copie EXE cifrate create: %i. Si trovano nella stessa cartella degli originali."
     IDS_FIND_NOT_FOUND      "'%s' non è stato trovato."
     IDS_STATUSBAR_STATS     "Righe %d    Caratteri %d    Posizione %d, %d"
 END
@@ -1891,21 +1838,21 @@ STRINGTABLE
 BEGIN
     IDS_MENU_FILE           "File"
     IDS_MENUITEM_SAVEAS     "Salva una copia...\tCtrl+Shift+S"
-    IDS_CHANGE_PASSWORD     "Cambiare la password..."
-    IDS_MENUITEM_QUIT       "Uscita"
+    IDS_CHANGE_PASSWORD     "Cambia password..."
+    IDS_MENUITEM_QUIT       "Esci"
     IDS_MENU_EDIT           "Modifica"
-    IDS_MENUITEM_UNDO       "Annula\tCtrl+Z"
+    IDS_MENUITEM_UNDO       "Annulla\tCtrl+Z"
     IDS_MENUITEM_CUT        "Taglia\tCtrl+X"
     IDS_MENUITEM_COPY       "Copia\tCtrl+C"
     IDS_MENUITEM_PASTE      "Incolla\tCtrl+V"
     IDS_MENUITEM_FIND       "Trova...\tCtrl+F"
-    IDS_MENUITEM_FINDNEXT   "Trova il prossimo\tF3"
-    IDS_MENUITEM_SELECT_ALL "Seleziona tutti\tCtrl+A"
+    IDS_MENUITEM_FINDNEXT   "Trova successivo\tF3"
+    IDS_MENUITEM_SELECT_ALL "Seleziona tutto\tCtrl+A"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_MENU_VIEW           "Vista"
+    IDS_MENU_VIEW           "Visualizza"
     IDS_MENU_FONT           "Carattere"
     IDS_MENU_FONT_SIZE      "Dimensione del carattere"
     IDS_MENU_LANGUAGE       "Lingua"
@@ -1924,7 +1871,7 @@ BEGIN
     IDS_FIND_REPLACE_ALL "Sostituisci tutto"
     IDS_FIND_CUE "Trova"
     IDS_REPLACE_CUE "Sostituisci"
-    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Mostra o nascondi sostituzione"
+    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Mostra o nascondi il campo di sostituzione"
     IDS_FIND_NEXT_TOOLTIP "Trova successivo"
     IDS_FIND_PREVIOUS_TOOLTIP "Trova precedente"
     IDS_FIND_OPTIONS_TOOLTIP "Opzioni di ricerca"
@@ -1933,6 +1880,8 @@ BEGIN
     IDS_REPLACE_INPUT_TOOLTIP "Testo sostitutivo"
     IDS_PASSWORD_HIDE "Nascondi password"
     IDS_ABOUT_FORK "Versione indipendente di Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Anteprima Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Anteprima non disponibile. Il testo resta invariato."
     IDS_PASSWORD_SHOW "Mostra password"
     IDS_PASSWORD_CAPS_LOCK "Bloc Maiusc attivo"
     IDS_PASSWORD_READY "Le password coincidono"
@@ -1948,12 +1897,6 @@ BEGIN
     IDS_DOCUMENT_CHANGED "Il file su disco è cambiato. Salva una copia."
     IDS_EXPORT_PLAINTEXT "Il file di testo verrà salvato senza password. Continuare?"
     IDS_MENU_HELP           "Aiuto"
-    IDS_MENUITEM_SPM        "Password Manager"
-    IDS_MENUITEM_SAFE       "Data Safe"
-    IDS_MENUITEM_SSS        "Privacy Suite"
-    IDS_MENUITEM_SOS        "VPN Online Shield"
-    IDS_MENUITEM_LATEST     "Offerta esclusiva"
-    IDS_MENUITEM_CHECKUPDATE "Verifica degli aggiornamenti di LockNote"
 END
 
 STRINGTABLE
@@ -2061,11 +2004,11 @@ BEGIN
 MENUITEM "Anular\tCtrl+Z", ID_EDIT_UNDO
 MENUITEM SEPARATOR
 MENUITEM "Cortar\tCtrl+X", ID_EDIT_CUT
-MENUITEM "Cópia\tCtrl+C", ID_EDIT_COPY
+MENUITEM "Copiar\tCtrl+C", ID_EDIT_COPY
 MENUITEM "Colar\tCtrl+V", ID_EDIT_PASTE
 MENUITEM SEPARATOR
-MENUITEM "Encontrar...\tCtrl+F", ID_EDIT_FIND
-MENUITEM "Encontrar o próximo\tF3", ID_EDIT_FINDNEXT
+MENUITEM "Localizar...\tCtrl+F", ID_EDIT_FIND
+MENUITEM "Localizar seguinte\tF3", ID_EDIT_FINDNEXT
 MENUITEM SEPARATOR
 MENUITEM "Selecionar tudo\tCtrl+A", ID_EDIT_SELECT_ALL
 END
@@ -2106,17 +2049,11 @@ POPUP "Help"
 BEGIN
 MENUITEM "&About Steganos LockNote 2", ID_APP_ABOUT
 END
-MENUITEM SEPARATOR
-POPUP "Steganos"
-BEGIN
-MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-MENUITEM "Data Safe", ID_STEGANOS_SAFE
-MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-MENUITEM SEPARATOR
-MENUITEM "Verificar se há actualizações do LockNote", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-END
-MENUITEM "Oferta exclusiva", ID_STEGANOS_LATESTOFFERS
+    POPUP "Criptografia"
+    BEGIN
+        MENUITEM "Criptografia moderna (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Criptografia compatível (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -2207,8 +2144,8 @@ IDR_MAINFRAME           "Steganos LockNote 2"
 IDS_INVALID_PASSWORD    "Forneceu uma palavra-passe inválida."
 IDS_PASSWORD_CHANGED    "A nova palavra-passe será aplicada ao guardar."
 IDS_SAVE_CHANGES        "Pretende guardar as suas alterações?"
-IDS_CANT_CONVERT        "O ficheiro '%s' não pode ser convertido e será ignorado.\n\nApenas os ficheiros com a extensão .txt podem ser convertidos."
-IDS_ASK_CONVERT_FILES   "Colocou um ou vários ficheiros neste documento.\n\nDeseja converter estes ficheiros?"
+IDS_CANT_CONVERT        "O ficheiro «%s» foi ignorado. O LockNote só pode criar cópias EXE encriptadas de ficheiros .txt e .md."
+IDS_ASK_CONVERT_FILES   "Criar uma cópia EXE encriptada de cada ficheiro .txt ou .md?\n\nCada cópia será guardada na mesma pasta do original. Os ficheiros originais não serão alterados."
 IDS_TEXT_IS_ENCRYPTED   "Não existe texto no documento exportado.\nO documento não será encriptado."
 IDS_WELCOME             "Comece a escrever\r\nCtrl+S guarda a nota neste EXE"
 IDS_PASSWORD            "Palavra-passe:"
@@ -2219,7 +2156,7 @@ END
 STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-IDS_ABOUT_TITLE         "About LockNote 2"
+IDS_ABOUT_TITLE         "Acerca do LockNote 2"
 IDS_VISIT_WEBSITE       "&Visitar o sítio Web..."
 END
 
@@ -2229,7 +2166,7 @@ IDS_ENTER_PASSWORD      "Introduza a palavra-passe para abrir a nota"
 IDS_ENTER_NEW_PASSWORD  "Crie uma palavra-passe para esta nota"
 IDS_PASSWORD_MISMATCH   "As palavras-passe que introduziu não correspondem."
 IDS_PASSWORD_EMPTY      "Introduza uma palavra-passe"
-IDS_CONVERT_DONE        "%i ficheiro(s) foram convertidos. Encontra os documentos encriptados onde residem os ficheiros originais."
+IDS_CONVERT_DONE        "Cópias EXE encriptadas criadas: %i. Encontram-se na mesma pasta dos originais."
 IDS_FIND_NOT_FOUND      "Não foi possível encontrar '%s'."
 IDS_STATUSBAR_STATS     "Linhas %d    Caracteres %d    Posição %d, %d"
 END
@@ -2249,10 +2186,10 @@ IDS_MENUITEM_QUIT       "Sair"
 IDS_MENU_EDIT           "Editar"
 IDS_MENUITEM_UNDO       "Anular\tCtrl+Z"
 IDS_MENUITEM_CUT        "Cortar\tCtrl+X"
-IDS_MENUITEM_COPY       "Cópia\tCtrl+C"
+IDS_MENUITEM_COPY       "Copiar\tCtrl+C"
 IDS_MENUITEM_PASTE      "Colar\tCtrl+V"
-IDS_MENUITEM_FIND       "Encontrar...\tCtrl+F"
-IDS_MENUITEM_FINDNEXT   "Encontrar o próximo\tF3"
+IDS_MENUITEM_FIND       "Localizar...\tCtrl+F"
+IDS_MENUITEM_FINDNEXT   "Localizar seguinte\tF3"
 IDS_MENUITEM_SELECT_ALL "Selecionar tudo\tCtrl+A"
 END
 
@@ -2270,29 +2207,31 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_THEME_DARK "Escuro"
     IDS_MENU_ENCRYPTION "Criptografia"
     IDS_ENCRYPTION_MODERN "Criptografia moderna (scrypt)"
-    IDS_ENCRYPTION_COMPATIBILITY "Criptografia compativel (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "Diferenciar maiusculas"
-    IDS_FIND_WRAP "Continuar do inicio"
+    IDS_ENCRYPTION_COMPATIBILITY "Criptografia compatível (PBKDF2-SHA256)"
+    IDS_FIND_MATCH_CASE "Distinguir maiúsculas de minúsculas"
+    IDS_FIND_WRAP "Continuar do início"
     IDS_FIND_REPLACE "Substituir"
     IDS_FIND_REPLACE_ALL "Substituir tudo"
     IDS_FIND_CUE "Localizar"
     IDS_REPLACE_CUE "Substituir"
-    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Mostrar ou ocultar substituicao"
-    IDS_FIND_NEXT_TOOLTIP "Localizar proximo"
+    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Mostrar ou ocultar substituição"
+    IDS_FIND_NEXT_TOOLTIP "Localizar seguinte"
     IDS_FIND_PREVIOUS_TOOLTIP "Localizar anterior"
-    IDS_FIND_OPTIONS_TOOLTIP "Opcoes de pesquisa"
+    IDS_FIND_OPTIONS_TOOLTIP "Opções de pesquisa"
     IDS_FIND_CLOSE_TOOLTIP "Fechar pesquisa"
     IDS_FIND_INPUT_TOOLTIP "Texto de pesquisa"
-    IDS_REPLACE_INPUT_TOOLTIP "Texto de substituicao"
+    IDS_REPLACE_INPUT_TOOLTIP "Texto de substituição"
     IDS_PASSWORD_HIDE "Ocultar palavra-passe"
     IDS_ABOUT_FORK "Versão independente do Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Pré-visualização de Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Pré-visualização indisponível. O texto não foi alterado."
     IDS_PASSWORD_SHOW "Mostrar palavra-passe"
     IDS_PASSWORD_CAPS_LOCK "Caps Lock ativo"
     IDS_PASSWORD_READY "Palavras-passe coincidem"
     IDS_COMMAND_PALETTE_TITLE "Paleta de comandos"
     IDS_COMMAND_PALETTE_CUE "Procurar comandos"
     IDS_COMMAND_PALETTE_NO_RESULTS "Nenhum comando encontrado"
-    IDS_FIND_STATUS_NO_MATCHES "Sem ocorrencias"
+    IDS_FIND_STATUS_NO_MATCHES "Sem ocorrências"
     IDS_FIND_STATUS_COUNT "%d/%d"
     IDS_OPEN_DOCUMENT "Abrir (.ln2)...\tCtrl+O"
     IDS_SAVE_DOCUMENT "Guardar\tCtrl+S"
@@ -2301,12 +2240,6 @@ IDS_MENU_LANGUAGE       "Idioma"
     IDS_DOCUMENT_CHANGED "O ficheiro foi alterado no disco. Guarde uma cópia."
     IDS_EXPORT_PLAINTEXT "Este ficheiro de texto não terá palavra-passe. Continuar?"
 IDS_MENU_HELP           "Ajuda"
-IDS_MENUITEM_SPM        "Password Manager"
-IDS_MENUITEM_SAFE       "Data Safe"
-IDS_MENUITEM_SSS        "Privacy Suite"
-IDS_MENUITEM_SOS        "VPN Online Shield"
-IDS_MENUITEM_LATEST     "Oferta exclusiva"
-IDS_MENUITEM_CHECKUPDATE "Verificar se há actualizações do LockNote"
 END
 
 STRINGTABLE
@@ -2407,20 +2340,20 @@ MENUITEM "Zapisz kopię...\tCtrl+Shift+S", ID_FILE_SAVE_AS
 MENUITEM SEPARATOR
 MENUITEM "Zmień hasło...", ID_FILE_CHANGEPASSWORD
 MENUITEM SEPARATOR
-MENUITEM "Wyjście", ID_APP_EXIT
+MENUITEM "Zakończ", ID_APP_EXIT
 END
-POPUP "Edytuj"
+POPUP "Edycja"
 BEGIN
 MENUITEM "Cofnij\tCtrl+Z", ID_EDIT_UNDO
 MENUITEM SEPARATOR
-MENUITEM "Cięcie\tCtrl+X", ID_EDIT_CUT
-MENUITEM "Kopia\tCtrl+C", ID_EDIT_COPY
-MENUITEM "Pasta\tCtrl+V", ID_EDIT_PASTE
+MENUITEM "Wytnij\tCtrl+X", ID_EDIT_CUT
+MENUITEM "Kopiuj\tCtrl+C", ID_EDIT_COPY
+MENUITEM "Wklej\tCtrl+V", ID_EDIT_PASTE
 MENUITEM SEPARATOR
 MENUITEM "Znajdź...\tCtrl+F", ID_EDIT_FIND
-MENUITEM "Znajdź następny\tF3", ID_EDIT_FINDNEXT
+MENUITEM "Znajdź następne\tF3", ID_EDIT_FINDNEXT
 MENUITEM SEPARATOR
-MENUITEM "Wybierz wszystko\tCtrl+A", ID_EDIT_SELECT_ALL
+MENUITEM "Zaznacz wszystko\tCtrl+A", ID_EDIT_SELECT_ALL
 END
 POPUP "Widok"
 BEGIN
@@ -2459,17 +2392,11 @@ POPUP "Pomoc"
 BEGIN
 MENUITEM "&About Steganos LockNote 2", ID_APP_ABOUT
 END
-MENUITEM SEPARATOR
-POPUP "Steganos"
-BEGIN
-MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-MENUITEM "Data Safe", ID_STEGANOS_SAFE
-MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-MENUITEM SEPARATOR
-MENUITEM "Sprawdź aktualizacje LockNote", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-END
-MENUITEM "Ekskluzywna oferta", ID_STEGANOS_LATESTOFFERS
+    POPUP "Szyfrowanie"
+    BEGIN
+        MENUITEM "Nowoczesne szyfrowanie (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Zgodne szyfrowanie (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -2560,8 +2487,8 @@ IDR_MAINFRAME           "Steganos LockNote 2"
 IDS_INVALID_PASSWORD    "Podano nieprawidłowe hasło."
 IDS_PASSWORD_CHANGED    "Nowe hasło zacznie obowiązywać po zapisaniu."
 IDS_SAVE_CHANGES        "Czy chcesz zapisać wprowadzone zmiany?"
-IDS_CANT_CONVERT        "Plik '%s' nie może zostać przekonwertowany i zostanie pominięty.\n\nKonwertowane mogą być tylko pliki z rozszerzeniem .txt."
-IDS_ASK_CONVERT_FILES   "Umieściłeś jeden lub kilka plików w tym dokumencie. Czy chcesz przekonwertować te pliki?"
+IDS_CANT_CONVERT        "Pominięto plik „%s”. LockNote może tworzyć zaszyfrowane kopie EXE tylko z plików .txt i .md."
+IDS_ASK_CONVERT_FILES   "Utworzyć zaszyfrowaną kopię EXE każdego pliku .txt lub .md?\n\nKażda kopia zostanie zapisana w folderze oryginału. Oryginały pozostaną bez zmian."
 IDS_TEXT_IS_ENCRYPTED   "W wyeksportowanym dokumencie nie ma tekstu. Dokument nie zostanie zaszyfrowany."
 IDS_WELCOME             "Zacznij pisać\r\nCtrl+S zapisuje notatkę w tym pliku EXE"
 IDS_PASSWORD            "Hasło:"
@@ -2572,7 +2499,7 @@ END
 STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-IDS_ABOUT_TITLE         "About LockNote 2"
+IDS_ABOUT_TITLE         "O programie LockNote 2"
 IDS_VISIT_WEBSITE       "Odwiedź stronę..."
 END
 
@@ -2582,7 +2509,7 @@ IDS_ENTER_PASSWORD      "Wpisz hasło, aby otworzyć notatkę"
 IDS_ENTER_NEW_PASSWORD  "Utwórz hasło do tej notatki"
 IDS_PASSWORD_MISMATCH   "Wprowadzone hasła nie są zgodne."
 IDS_PASSWORD_EMPTY      "Wpisz hasło"
-IDS_CONVERT_DONE        "%i pliki zostały przekonwertowane. Zaszyfrowane dokumenty znajdują się tam, gdzie oryginalne pliki."
+IDS_CONVERT_DONE        "Liczba utworzonych zaszyfrowanych kopii EXE: %i. Kopie znajdują się w folderach oryginałów."
 IDS_FIND_NOT_FOUND      "Nie można znaleźć '%s'."
 IDS_STATUSBAR_STATS     "Wiersze %d    Znaki %d    Pozycja %d, %d"
 END
@@ -2598,15 +2525,15 @@ BEGIN
 IDS_MENU_FILE           "Plik"
 IDS_MENUITEM_SAVEAS     "Zapisz kopię...\tCtrl+Shift+S"
 IDS_CHANGE_PASSWORD     "Zmień hasło..."
-IDS_MENUITEM_QUIT       "Wyjście"
-IDS_MENU_EDIT           "Edytuj"
+IDS_MENUITEM_QUIT       "Zakończ"
+IDS_MENU_EDIT           "Edycja"
 IDS_MENUITEM_UNDO       "Cofnij\tCtrl+Z"
-IDS_MENUITEM_CUT        "Cięcie\tCtrl+X"
-IDS_MENUITEM_COPY       "Kopia\tCtrl+C"
-IDS_MENUITEM_PASTE      "Pasta\tCtrl+V"
+IDS_MENUITEM_CUT        "Wytnij\tCtrl+X"
+IDS_MENUITEM_COPY       "Kopiuj\tCtrl+C"
+IDS_MENUITEM_PASTE      "Wklej\tCtrl+V"
 IDS_MENUITEM_FIND       "Znajdź...\tCtrl+F"
-IDS_MENUITEM_FINDNEXT   "Znajdź następny\tF3"
-IDS_MENUITEM_SELECT_ALL "Wybierz wszystko\tCtrl+A"
+IDS_MENUITEM_FINDNEXT   "Znajdź następne\tF3"
+IDS_MENUITEM_SELECT_ALL "Zaznacz wszystko\tCtrl+A"
 END
 
 STRINGTABLE
@@ -2615,8 +2542,8 @@ IDS_MENU_VIEW           "Widok"
 IDS_MENU_FONT           "Czcionka"
 IDS_MENU_FONT_SIZE      "Rozmiar czcionki"
 IDS_MENU_LANGUAGE       "Język"
-    IDS_MENUITEM_FINDPREVIOUS "Znajdz poprzednie\tShift+F3"
-    IDS_MENUITEM_REPLACE_PANEL "Zamien...\tCtrl+H"
+    IDS_MENUITEM_FINDPREVIOUS "Znajdź poprzednie\tShift+F3"
+    IDS_MENUITEM_REPLACE_PANEL "Zamień...\tCtrl+H"
     IDS_MENU_THEME "Motyw"
     IDS_THEME_SYSTEM "Systemowy"
     IDS_THEME_LIGHT "Jasny"
@@ -2624,28 +2551,30 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_MENU_ENCRYPTION "Szyfrowanie"
     IDS_ENCRYPTION_MODERN "Nowoczesne szyfrowanie (scrypt)"
     IDS_ENCRYPTION_COMPATIBILITY "Zgodne szyfrowanie (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "Uwzglednij wielkosc liter"
+    IDS_FIND_MATCH_CASE "Uwzględnij wielkość liter"
     IDS_FIND_WRAP "Zawijaj wyszukiwanie"
-    IDS_FIND_REPLACE "Zamien"
-    IDS_FIND_REPLACE_ALL "Zamien wszystko"
-    IDS_FIND_CUE "Znajdz"
-    IDS_REPLACE_CUE "Zamien"
-    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Pokaz lub ukryj zamiane"
-    IDS_FIND_NEXT_TOOLTIP "Znajdz nastepne"
-    IDS_FIND_PREVIOUS_TOOLTIP "Znajdz poprzednie"
+    IDS_FIND_REPLACE "Zamień"
+    IDS_FIND_REPLACE_ALL "Zamień wszystko"
+    IDS_FIND_CUE "Znajdź"
+    IDS_REPLACE_CUE "Zamień"
+    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Pokaż lub ukryj pole zamiany"
+    IDS_FIND_NEXT_TOOLTIP "Znajdź następne"
+    IDS_FIND_PREVIOUS_TOOLTIP "Znajdź poprzednie"
     IDS_FIND_OPTIONS_TOOLTIP "Opcje wyszukiwania"
     IDS_FIND_CLOSE_TOOLTIP "Zamknij wyszukiwanie"
     IDS_FIND_INPUT_TOOLTIP "Tekst do wyszukania"
     IDS_REPLACE_INPUT_TOOLTIP "Tekst zamiany"
     IDS_PASSWORD_HIDE "Ukryj hasło"
     IDS_ABOUT_FORK "Niezależna wersja Steganos LockNote 2"
-    IDS_PASSWORD_SHOW "Pokaz haslo"
-    IDS_PASSWORD_CAPS_LOCK "Caps Lock jest wlaczony"
-    IDS_PASSWORD_READY "Hasla sa zgodne"
-    IDS_COMMAND_PALETTE_TITLE "Paleta polecen"
-    IDS_COMMAND_PALETTE_CUE "Szukaj polecen"
-    IDS_COMMAND_PALETTE_NO_RESULTS "Nie znaleziono polecen"
-    IDS_FIND_STATUS_NO_MATCHES "Brak wynikow"
+    IDS_MARKDOWN_PREVIEW "Podgląd Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Podgląd niedostępny. Tekst pozostaje bez zmian."
+    IDS_PASSWORD_SHOW "Pokaż hasło"
+    IDS_PASSWORD_CAPS_LOCK "Caps Lock jest włączony"
+    IDS_PASSWORD_READY "Hasła są zgodne"
+    IDS_COMMAND_PALETTE_TITLE "Paleta poleceń"
+    IDS_COMMAND_PALETTE_CUE "Szukaj poleceń"
+    IDS_COMMAND_PALETTE_NO_RESULTS "Nie znaleziono poleceń"
+    IDS_FIND_STATUS_NO_MATCHES "Brak wyników"
     IDS_FIND_STATUS_COUNT "%d/%d"
     IDS_OPEN_DOCUMENT "Otwórz (.ln2)...\tCtrl+O"
     IDS_SAVE_DOCUMENT "Zapisz\tCtrl+S"
@@ -2654,12 +2583,6 @@ IDS_MENU_LANGUAGE       "Język"
     IDS_DOCUMENT_CHANGED "Plik na dysku uległ zmianie. Zapisz kopię."
     IDS_EXPORT_PLAINTEXT "Ten plik tekstowy nie będzie chroniony hasłem. Kontynuować?"
 IDS_MENU_HELP           "Pomoc"
-IDS_MENUITEM_SPM        "Password Manager"
-IDS_MENUITEM_SAFE       "Data Safe"
-IDS_MENUITEM_SSS        "Privacy Suite"
-IDS_MENUITEM_SOS        "VPN Online Shield"
-IDS_MENUITEM_LATEST     "Specjalna oferta"
-IDS_MENUITEM_CHECKUPDATE "Sprawdź aktualizacje LockNote"
 END
 
 STRINGTABLE
@@ -2762,22 +2685,22 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Avsluta", ID_APP_EXIT
     END
-    POPUP "Edit"
+    POPUP "Redigera"
     BEGIN
         MENUITEM "Ångra\tCtrl+Z", ID_EDIT_UNDO
         MENUITEM SEPARATOR
-        MENUITEM "Klipp\tCtrl+X", ID_EDIT_CUT
-        MENUITEM "Kopia\tCtrl+C", ID_EDIT_COPY
+        MENUITEM "Klipp ut\tCtrl+X", ID_EDIT_CUT
+        MENUITEM "Kopiera\tCtrl+C", ID_EDIT_COPY
         MENUITEM "Klistra in\tCtrl+V", ID_EDIT_PASTE
         MENUITEM SEPARATOR
-        MENUITEM "Hitta...\tCtrl+F", ID_EDIT_FIND
-        MENUITEM "Hitta nästa\tF3", ID_EDIT_FINDNEXT
+        MENUITEM "Sök...\tCtrl+F", ID_EDIT_FIND
+        MENUITEM "Sök nästa\tF3", ID_EDIT_FINDNEXT
         MENUITEM SEPARATOR
-        MENUITEM "Välj alla\tCtrl+A", ID_EDIT_SELECT_ALL
+        MENUITEM "Markera allt\tCtrl+A", ID_EDIT_SELECT_ALL
     END
     POPUP "Utsiktw"
     BEGIN
-        POPUP "Font"
+        POPUP "Teckensnitt"
         BEGIN
             MENUITEM "Arial", ID_FONT_ARIAL
             MENUITEM "Cascadia Code", ID_FONT_CASCADIA_CODE
@@ -2787,7 +2710,7 @@ BEGIN
             MENUITEM "Tahoma", ID_FONT_TAHOMA
             MENUITEM "Verdana", ID_FONT_VERDANA
         END
-        POPUP "Fontstorlek"
+        POPUP "Teckenstorlek"
         BEGIN
             MENUITEM "9", ID_VIEW_FONTSIZE_9
             MENUITEM "10", ID_VIEW_FONTSIZE_10
@@ -2812,17 +2735,11 @@ BEGIN
     BEGIN
         MENUITEM "&About Steganos LockNote 2", ID_APP_ABOUT
     END
-    MENUITEM SEPARATOR
-    POPUP "Steganos"
+    POPUP "Kryptering"
     BEGIN
-        MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-        MENUITEM "Data Safe", ID_STEGANOS_SAFE
-        MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-        MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-        MENUITEM SEPARATOR
-        MENUITEM "Sök efter LockNote-uppdateringar", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
+        MENUITEM "Modern kryptering (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Kompatibel kryptering (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
     END
-    MENUITEM "Exklusivt erbjudande", ID_STEGANOS_LATESTOFFERS
 END
 
 
@@ -2913,8 +2830,8 @@ IDR_MAINFRAME           "Steganos LockNote 2"
 IDS_INVALID_PASSWORD    "Du angav ett ogiltigt lösenord."
 IDS_PASSWORD_CHANGED    "Det nya lösenordet gäller när du sparar."
 IDS_SAVE_CHANGES        "Vill du spara dina ändringar?"
-IDS_CANT_CONVERT        "Filen '%s' kan inte konverteras och kommer att hoppas över.\n\nEndast filer med tillägget .txt kan konverteras."
-IDS_ASK_CONVERT_FILES   "Du har tappat en eller flera filer på det här dokumentet.\n\nVill du konvertera dessa filer?"
+IDS_CANT_CONVERT        "”%s” hoppades över. LockNote kan bara skapa krypterade EXE-kopior av .txt- och .md-filer."
+IDS_ASK_CONVERT_FILES   "Skapa en krypterad EXE-kopia av varje .txt- eller .md-fil?\n\nVarje kopia sparas i samma mapp som originalet. Originalfilerna ändras inte."
 IDS_TEXT_IS_ENCRYPTED   "Det finns ingen text i det exporterade dokumentet.\nDokumentet kommer inte att krypteras."
 IDS_WELCOME             "Börja skriva\r\nCtrl+S sparar anteckningen i denna EXE-fil"
 IDS_PASSWORD            "Lösenord:"
@@ -2925,7 +2842,7 @@ END
 STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
-IDS_ABOUT_TITLE         "About LockNote 2"
+IDS_ABOUT_TITLE         "Om LockNote 2"
 IDS_VISIT_WEBSITE       "Besök webbplatsen..."
 END
 
@@ -2935,7 +2852,7 @@ IDS_ENTER_PASSWORD      "Ange lösenordet för att öppna anteckningen"
 IDS_ENTER_NEW_PASSWORD  "Skapa ett lösenord för denna anteckning"
 IDS_PASSWORD_MISMATCH   "De lösenord som du har angett stämmer inte överens."
 IDS_PASSWORD_EMPTY      "Ange ett lösenord"
-IDS_CONVERT_DONE        "%i fil(er) har konverterats. Du hittar de krypterade dokumenten där originalfilerna finns."
+IDS_CONVERT_DONE        "Antal krypterade EXE-kopior som skapades: %i. De finns i samma mapp som originalen."
 IDS_FIND_NOT_FOUND      "'%s' kunde inte hittas."
 IDS_STATUSBAR_STATS     "Rader %d    Tecken %d    Position %d, %d"
 END
@@ -2952,53 +2869,55 @@ IDS_MENU_FILE           "Fil"
 IDS_MENUITEM_SAVEAS     "Spara en kopia...\tCtrl+Shift+S"
 IDS_CHANGE_PASSWORD     "Ändra lösenord..."
 IDS_MENUITEM_QUIT       "Avsluta"
-IDS_MENU_EDIT           "Edit"
+IDS_MENU_EDIT           "Redigera"
 IDS_MENUITEM_UNDO       "Ångra\tCtrl+Z"
-IDS_MENUITEM_CUT        "Klipp\tCtrl+X"
-IDS_MENUITEM_COPY       "Kopia\tCtrl+C"
+IDS_MENUITEM_CUT        "Klipp ut\tCtrl+X"
+IDS_MENUITEM_COPY       "Kopiera\tCtrl+C"
 IDS_MENUITEM_PASTE      "Klistra in\tCtrl+V"
-IDS_MENUITEM_FIND       "Hitta...\tCtrl+F"
-IDS_MENUITEM_FINDNEXT   "Hitta nästa\tF3"
-IDS_MENUITEM_SELECT_ALL "Välj alla\tCtrl+A"
+IDS_MENUITEM_FIND       "Sök...\tCtrl+F"
+IDS_MENUITEM_FINDNEXT   "Sök nästa\tF3"
+IDS_MENUITEM_SELECT_ALL "Markera allt\tCtrl+A"
 END
 
 STRINGTABLE
 BEGIN
-IDS_MENU_VIEW           "Utsikt"
-IDS_MENU_FONT           "Font"
-IDS_MENU_FONT_SIZE      "Fontstorlek"
+IDS_MENU_VIEW           "Visa"
+IDS_MENU_FONT           "Teckensnitt"
+IDS_MENU_FONT_SIZE      "Teckenstorlek"
 IDS_MENU_LANGUAGE       "Språk"
-    IDS_MENUITEM_FINDPREVIOUS "Sok foregaende\tShift+F3"
-    IDS_MENUITEM_REPLACE_PANEL "Ersatt...\tCtrl+H"
+    IDS_MENUITEM_FINDPREVIOUS "Sök föregående\tShift+F3"
+    IDS_MENUITEM_REPLACE_PANEL "Ersätt...\tCtrl+H"
     IDS_MENU_THEME "Tema"
     IDS_THEME_SYSTEM "System"
     IDS_THEME_LIGHT "Ljust"
-    IDS_THEME_DARK "Morkt"
+    IDS_THEME_DARK "Mörkt"
     IDS_MENU_ENCRYPTION "Kryptering"
     IDS_ENCRYPTION_MODERN "Modern kryptering (scrypt)"
     IDS_ENCRYPTION_COMPATIBILITY "Kompatibel kryptering (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "Skiftlageskanslig"
-    IDS_FIND_WRAP "Borja om fran slutet"
-    IDS_FIND_REPLACE "Ersatt"
-    IDS_FIND_REPLACE_ALL "Ersatt alla"
-    IDS_FIND_CUE "Sok"
-    IDS_REPLACE_CUE "Ersatt"
-    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Visa eller dolj ersattning"
-    IDS_FIND_NEXT_TOOLTIP "Sok nasta"
-    IDS_FIND_PREVIOUS_TOOLTIP "Sok foregaende"
-    IDS_FIND_OPTIONS_TOOLTIP "Sokalternativ"
-    IDS_FIND_CLOSE_TOOLTIP "Stang sokning"
-    IDS_FIND_INPUT_TOOLTIP "Soktext"
-    IDS_REPLACE_INPUT_TOOLTIP "Ersattningstext"
+    IDS_FIND_MATCH_CASE "Matcha gemener och versaler"
+    IDS_FIND_WRAP "Fortsätt från början"
+    IDS_FIND_REPLACE "Ersätt"
+    IDS_FIND_REPLACE_ALL "Ersätt alla"
+    IDS_FIND_CUE "Sök"
+    IDS_REPLACE_CUE "Ersätt"
+    IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Visa eller dölj ersättningsfältet"
+    IDS_FIND_NEXT_TOOLTIP "Sök nästa"
+    IDS_FIND_PREVIOUS_TOOLTIP "Sök föregående"
+    IDS_FIND_OPTIONS_TOOLTIP "Sökalternativ"
+    IDS_FIND_CLOSE_TOOLTIP "Stäng sökningen"
+    IDS_FIND_INPUT_TOOLTIP "Söktext"
+    IDS_REPLACE_INPUT_TOOLTIP "Ersättningstext"
     IDS_PASSWORD_HIDE "Dölj lösenord"
     IDS_ABOUT_FORK "Oberoende version av Steganos LockNote 2"
-    IDS_PASSWORD_SHOW "Visa losenord"
-    IDS_PASSWORD_CAPS_LOCK "Caps Lock ar pa"
-    IDS_PASSWORD_READY "Losenorden matchar"
+    IDS_MARKDOWN_PREVIEW "Markdown-förhandsvisning\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Förhandsvisning saknas. Texten är oförändrad."
+    IDS_PASSWORD_SHOW "Visa lösenord"
+    IDS_PASSWORD_CAPS_LOCK "Caps Lock är på"
+    IDS_PASSWORD_READY "Lösenorden matchar"
     IDS_COMMAND_PALETTE_TITLE "Kommandopalett"
-    IDS_COMMAND_PALETTE_CUE "Sok kommandon"
+    IDS_COMMAND_PALETTE_CUE "Sök kommandon"
     IDS_COMMAND_PALETTE_NO_RESULTS "Inga kommandon hittades"
-    IDS_FIND_STATUS_NO_MATCHES "Inga traffar"
+    IDS_FIND_STATUS_NO_MATCHES "Inga träffar"
     IDS_FIND_STATUS_COUNT "%d/%d"
     IDS_OPEN_DOCUMENT "Öppna (.ln2)...\tCtrl+O"
     IDS_SAVE_DOCUMENT "Spara\tCtrl+S"
@@ -3007,12 +2926,6 @@ IDS_MENU_LANGUAGE       "Språk"
     IDS_DOCUMENT_CHANGED "Filen på disken har ändrats. Spara en kopia."
     IDS_EXPORT_PLAINTEXT "Textfilen sparas utan lösenord. Fortsätta?"
 IDS_MENU_HELP           "Hjälp"
-IDS_MENUITEM_SPM        "Password Manager"
-IDS_MENUITEM_SAFE       "Data Safe"
-IDS_MENUITEM_SSS        "Privacy Suite"
-IDS_MENUITEM_SOS        "VPN Online Shield"
-IDS_MENUITEM_LATEST     "Exklusivt erbjudande"
-IDS_MENUITEM_CHECKUPDATE "Sök efter LockNote-uppdateringar"
 END
 
 STRINGTABLE
@@ -3124,7 +3037,7 @@ MENUITEM "Копировать\tCtrl+C", ID_EDIT_COPY
 MENUITEM "Вставить\tCtrl+V", ID_EDIT_PASTE
 MENUITEM SEPARATOR
 MENUITEM "Найти...\tCtrl+F", ID_EDIT_FIND
-MENUITEM "Найти следующий\tF3", ID_EDIT_FINDNEXT
+MENUITEM "Найти следующее\tF3", ID_EDIT_FINDNEXT
 MENUITEM SEPARATOR
 MENUITEM "Выделить всё\tCtrl+A", ID_EDIT_SELECT_ALL
 END
@@ -3165,17 +3078,11 @@ POPUP "Справка"
 BEGIN
 MENUITEM "&About Steganos LockNote 2", ID_APP_ABOUT
 END
-MENUITEM SEPARATOR
-POPUP "Steganos"
-BEGIN
-MENUITEM "Password Manager", ID_STEGANOS_PASSWORD_MANAGER
-MENUITEM "Data Safe", ID_STEGANOS_SAFE
-MENUITEM "Privacy Suite", ID_STEGANOS_PRIVACYSUITE
-MENUITEM "VPN Online Shield", ID_STEGANOS_ONLINESHIELD
-MENUITEM SEPARATOR
-MENUITEM "Проверка обновлений LockNote", ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-END
-MENUITEM "Эксклюзивное предложение", ID_STEGANOS_LATESTOFFERS
+    POPUP "Шифрование"
+    BEGIN
+        MENUITEM "Современное шифрование (scrypt)", ID_ENCRYPTION_SCRYPT
+        MENUITEM "Совместимое шифрование (PBKDF2-SHA256)", ID_ENCRYPTION_PBKDF2
+    END
 END
 
 
@@ -3265,13 +3172,13 @@ BEGIN
 IDR_MAINFRAME           "Steganos LockNote 2"
 IDS_INVALID_PASSWORD    "Вы ввели неверный пароль."
 IDS_PASSWORD_CHANGED    "Новый пароль вступит в силу после сохранения."
-IDS_SAVE_CHANGES        "Хотите ли Вы сохранить изменения?"
-IDS_CANT_CONVERT        "Файл '%s' не может быть преобразован и будет пропущен.\n\nТолько файлы с расширением .txt могут быть преобразованы."
-IDS_ASK_CONVERT_FILES   "Вы поместили один или несколько файлов в этот документ.\n\nНе хотите ли вы преобразовать эти файлы?"
+IDS_SAVE_CHANGES        "Сохранить изменения?"
+IDS_CANT_CONVERT        "Файл «%s» пропущен. LockNote создаёт зашифрованные EXE-копии только для файлов .txt и .md."
+IDS_ASK_CONVERT_FILES   "Создать зашифрованную EXE-копию для каждого файла .txt или .md?\n\nКопии появятся рядом с исходными файлами. Оригиналы останутся без изменений."
 IDS_TEXT_IS_ENCRYPTED   "В экспортируемом документе нет текста.\nДокумент не будет зашифрован."
 IDS_WELCOME             "Начните писать\r\nCtrl+S сохранит заметку в этом EXE"
 IDS_PASSWORD            "Пароль:"
-IDS_PASSWORD_REPEAT     "Повторить пароль:"
+IDS_PASSWORD_REPEAT     "Повторите пароль:"
 IDS_CANCEL              "Отмена"
 END
 
@@ -3279,18 +3186,18 @@ STRINGTABLE
 BEGIN
 IDS_COPYRIGHT           "LockNote 2.2.0 (ansidium)\r\nCopyright © 2006-2024 Steganos Software GmbH\r\n\r\nSteganos® is a registered trademark in the European Union, the United States of America, Switzerland and other countries.\r\n\r\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\r\n\r\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\r\n\r\nYou should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA"
 IDS_ABOUT_TITLE         "О программе LockNote 2"
-IDS_VISIT_WEBSITE       "Посетите сайт..."
+IDS_VISIT_WEBSITE       "Открыть сайт проекта"
 END
 
 STRINGTABLE
 BEGIN
 IDS_ENTER_PASSWORD      "Введите пароль для открытия заметки"
 IDS_ENTER_NEW_PASSWORD  "Создайте пароль для этой заметки"
-IDS_PASSWORD_MISMATCH   "Введенные пароли не совпадают."
+IDS_PASSWORD_MISMATCH   "Пароли не совпадают."
 IDS_PASSWORD_EMPTY      "Введите пароль"
-IDS_CONVERT_DONE        "Преобразован %i файл(ов). Вы находите зашифрованные документы там, где находятся оригинальные файлы."
+IDS_CONVERT_DONE        "Создано зашифрованных EXE-копий: %i. Они находятся рядом с исходными файлами."
 IDS_FIND_NOT_FOUND      "'%s' не удалось найти."
-IDS_STATUSBAR_STATS     "Строки %d    Символы %d    Позиция %d, %d"
+IDS_STATUSBAR_STATS     "Строк %d    Символов %d    Позиция %d, %d"
 END
 
 STRINGTABLE
@@ -3311,7 +3218,7 @@ IDS_MENUITEM_CUT        "Вырезать\tCtrl+X"
 IDS_MENUITEM_COPY       "Копировать\tCtrl+C"
 IDS_MENUITEM_PASTE      "Вставить\tCtrl+V"
 IDS_MENUITEM_FIND       "Найти...\tCtrl+F"
-IDS_MENUITEM_FINDNEXT   "Найти следующий\tF3"
+IDS_MENUITEM_FINDNEXT   "Найти следующее\tF3"
 IDS_MENUITEM_SELECT_ALL "Выделить всё\tCtrl+A"
 END
 
@@ -3321,7 +3228,7 @@ IDS_MENU_VIEW           "Вид"
 IDS_MENU_FONT           "Шрифт"
 IDS_MENU_FONT_SIZE      "Размер шрифта"
 IDS_MENU_LANGUAGE       "Язык"
-    IDS_MENUITEM_FINDPREVIOUS "Найти предыдущий\tShift+F3"
+    IDS_MENUITEM_FINDPREVIOUS "Найти предыдущее\tShift+F3"
     IDS_MENUITEM_REPLACE_PANEL "Заменить...\tCtrl+H"
     IDS_MENU_THEME "Тема"
     IDS_THEME_SYSTEM "Системная"
@@ -3330,23 +3237,25 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_MENU_ENCRYPTION "Шифрование"
     IDS_ENCRYPTION_MODERN "Современное шифрование (scrypt)"
     IDS_ENCRYPTION_COMPATIBILITY "Совместимое шифрование (PBKDF2-SHA256)"
-    IDS_FIND_MATCH_CASE "С учетом регистра"
-    IDS_FIND_WRAP "Циклический переход"
+    IDS_FIND_MATCH_CASE "Учитывать регистр"
+    IDS_FIND_WRAP "Искать по кругу"
     IDS_FIND_REPLACE "Заменить"
-    IDS_FIND_REPLACE_ALL "Заменить все"
+    IDS_FIND_REPLACE_ALL "Заменить всё"
     IDS_FIND_CUE "Найти"
     IDS_REPLACE_CUE "Заменить"
     IDS_FIND_TOGGLE_REPLACE_TOOLTIP "Показать или скрыть замену"
-    IDS_FIND_NEXT_TOOLTIP "Найти далее"
-    IDS_FIND_PREVIOUS_TOOLTIP "Найти предыдущий"
+    IDS_FIND_NEXT_TOOLTIP "Найти следующее"
+    IDS_FIND_PREVIOUS_TOOLTIP "Найти предыдущее"
     IDS_FIND_OPTIONS_TOOLTIP "Параметры поиска"
     IDS_FIND_CLOSE_TOOLTIP "Закрыть поиск"
     IDS_FIND_INPUT_TOOLTIP "Текст для поиска"
     IDS_REPLACE_INPUT_TOOLTIP "Текст замены"
     IDS_PASSWORD_HIDE "Скрыть пароль"
     IDS_ABOUT_FORK "Независимая версия Steganos LockNote 2"
+    IDS_MARKDOWN_PREVIEW "Просмотр Markdown\tCtrl+E"
+    IDS_MARKDOWN_FAILED "Просмотр недоступен. Исходный текст сохранён в редакторе."
     IDS_PASSWORD_SHOW "Показать пароль"
-    IDS_PASSWORD_CAPS_LOCK "Включен Caps Lock"
+    IDS_PASSWORD_CAPS_LOCK "Включён Caps Lock"
     IDS_PASSWORD_READY "Пароли совпадают"
     IDS_COMMAND_PALETTE_TITLE "Палитра команд"
     IDS_COMMAND_PALETTE_CUE "Поиск команд"
@@ -3360,12 +3269,6 @@ IDS_MENU_LANGUAGE       "Язык"
     IDS_DOCUMENT_CHANGED "Файл на диске изменился. Сохраните копию, чтобы не потерять правки."
     IDS_EXPORT_PLAINTEXT "Текстовый файл будет сохранён без пароля. Продолжить?"
 IDS_MENU_HELP           "Справка"
-IDS_MENUITEM_SPM        "Password Manager"
-IDS_MENUITEM_SAFE       "Data Safe"
-IDS_MENUITEM_SSS        "Privacy Suite"
-IDS_MENUITEM_SOS        "VPN Online Shield"
-IDS_MENUITEM_LATEST     "Эксклюзивное предложение"
-IDS_MENUITEM_CHECKUPDATE "Проверка обновлений LockNote"
 END
 
 STRINGTABLE

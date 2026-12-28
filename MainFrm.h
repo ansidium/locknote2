@@ -29,18 +29,14 @@
 #include <atldlgs.h>
 //#include <windows.h>
 #include "utils.h"
+#include "DialogStyle.h"
+#include "TextImport.h"
+#include "MarkdownPreview.h"
 
 inline constexpr const char* DEFAULT_FONT_NAME = NAME_FONT_CONSOLAS;
 constexpr unsigned int DEFAULT_FONT_SIZE = 12;
 constexpr unsigned int DEFAULT_WIDTH = 650;
 constexpr unsigned int DEFAULT_HEIGHT = 500;
-
-#ifndef chx1
-#define chx1 0x0410
-#define chx2 0x0411
-#define rad1 0x0420
-#define rad2 0x0421
-#endif
 
 #ifndef ECM_FIRST
 #define ECM_FIRST 0x1500
@@ -49,8 +45,6 @@ constexpr unsigned int DEFAULT_HEIGHT = 500;
 #ifndef EM_SETCUEBANNER
 #define EM_SETCUEBANNER (ECM_FIRST + 1)
 #endif
-
-inline const UINT UWM_FINDMSGSTRING = CFindReplaceDialog::GetFindReplaceMsg();
 
 enum class ThemeMode : int
 {
@@ -233,11 +227,13 @@ public:
 		m_currentBuffer.m_strText = GetText();
 		m_view.GetSel(m_currentBuffer.m_nStartChar, m_currentBuffer.m_nEndChar);
 		m_view.SetModify(m_currentBuffer.m_strText != m_text);
+		if (m_isFindPanelVisible) UpdateFindPanelMatchStats(std::wstring::npos);
 		UpdateStatusBar(false);
 	}
 
 
-	CLockNoteView m_view;
+	CEdit m_view;
+	MarkdownPreview m_preview;
 	CFont m_fontEdit;
 	CFont m_fontUi;
 	CFont m_fontToolbarIcons;
@@ -256,7 +252,6 @@ public:
 
 	DWORD m_dwSearchFlags = FR_DOWN;
 	std::string m_strSearchString;
-	CFindReplaceDialog* m_pCurrentFindReplaceDialog{ nullptr };
 
 	int m_nWindowSizeX{ DEFAULT_WIDTH };
 	int m_nWindowSizeY{ DEFAULT_HEIGHT };
@@ -310,19 +305,20 @@ public:
 	static constexpr UINT kFindPanelOptionWrapButtonId = 0xE92C;
 	static constexpr UINT_PTR kTopBarAnimationTimerId = 0xE92B;
 	static constexpr UINT kTopBarAnimationIntervalMs = 16;
-	static constexpr UINT kTopBarAnimationDurationMs = 144;
+	static constexpr UINT kHoverDurationMs = 112;
+	BOOL m_animateControls{ TRUE };
 	static constexpr UINT_PTR kFindPanelAnimationTimerId = 0xE92D;
 	static constexpr UINT kFindPanelAnimationIntervalMs = 16;
-	static constexpr UINT kFindPanelAnimationDurationMs = 120;
 	static constexpr size_t kFindPanelAnimatedButtonCount = 9;
 	static constexpr int kMinimumWindowTrackWidth = 680;
 	static constexpr int kMinimumWindowTrackHeight = 440;
 	static constexpr int kStoredWindowMinWidth = 320;
 	static constexpr int kStoredWindowMinHeight = 240;
-	static constexpr int kTitleBarButtonMinimize = 0;
-	static constexpr int kTitleBarButtonMaximize = 1;
-	static constexpr int kTitleBarButtonClose = 2;
-	static constexpr int kTitleBarButtonCount = 3;
+	static constexpr int kTitleBarButtonMarkdown = 0;
+	static constexpr int kTitleBarButtonMinimize = 1;
+	static constexpr int kTitleBarButtonMaximize = 2;
+	static constexpr int kTitleBarButtonClose = 3;
+	static constexpr int kTitleBarButtonCount = 4;
 	COLORREF m_viewTextColor{ ::GetSysColor(COLOR_WINDOWTEXT) };
 	COLORREF m_viewBackgroundColor{ ::GetSysColor(COLOR_WINDOW) };
 	COLORREF m_frameBackgroundColor{ ::GetSysColor(COLOR_3DFACE) };
@@ -332,9 +328,6 @@ public:
 	COLORREF m_topBarHoverColor{ RGB(57, 57, 57) };
 	COLORREF m_topBarPressedColor{ RGB(72, 72, 72) };
 	COLORREF m_topBarDividerColor{ RGB(62, 62, 62) };
-	COLORREF m_toolbarBackgroundColor{ RGB(32, 32, 32) };
-	COLORREF m_toolbarHoverColor{ RGB(57, 57, 57) };
-	COLORREF m_toolbarPressedColor{ RGB(72, 72, 72) };
 	COLORREF m_statusBarBackgroundColor{ RGB(32, 32, 32) };
 	COLORREF m_statusBarDividerColor{ RGB(62, 62, 62) };
 	COLORREF m_statusBarTextColor{ RGB(222, 222, 222) };
@@ -354,29 +347,23 @@ public:
 	CBrush m_statusBarBackgroundBrush;
 	CBrush m_findPanelInputBrush;
 	HMENU m_hMainMenu{ nullptr };
-	WNDPROC m_findDialogOriginalProc{ nullptr };
 	int m_nTopBarHeight{ 50 };
 	int m_nTopTitleBarHeight{ 50 };
 	int m_nTopMenuHeight{ 50 };
-	int m_nToolbarHeight{ 0 };
 	std::vector<int> m_topMenuPopupPositions;
 	std::vector<RECT> m_topMenuButtonRects;
 	std::vector<std::wstring> m_topMenuCaptions;
 	std::vector<int> m_topMenuOverflowPopupPositions;
 	std::vector<std::wstring> m_topMenuOverflowCaptions;
-	std::vector<UINT> m_toolbarCommandIds;
-	std::vector<RECT> m_toolbarButtonRects;
-	std::vector<std::wstring> m_toolbarButtonCaptions;
 	RECT m_topBarIconRect{};
 	RECT m_topBarTitleRect{};
 	std::array<RECT, kTitleBarButtonCount> m_titleBarButtonRects{};
 	std::wstring m_topBarTitleText;
+	std::wstring m_displayTitle;
 	int m_titleBarHoveredButtonIndex{ -1 };
 	int m_titleBarPressedButtonIndex{ -1 };
 	int m_topMenuHoveredIndex{ -1 };
 	int m_topMenuPressedIndex{ -1 };
-	int m_toolbarHoveredIndex{ -1 };
-	int m_toolbarPressedIndex{ -1 };
 	BYTE m_topMenuHoverBlend{ 0 };
 	BYTE m_titleBarHoverBlend{ 0 };
 	bool m_topBarAnimationTimerActive{ false };
@@ -428,6 +415,11 @@ public:
 		if (!pMsg)
 		{
 			return FALSE;
+		}
+		if (IsMarkdownVisible() && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE)
+		{
+			ClosePreview();
+			return TRUE;
 		}
 		if (m_isFindPanelOptionsPopupVisible)
 		{
@@ -505,18 +497,10 @@ public:
 			}
 		}
 
-		if (m_pCurrentFindReplaceDialog)
-		{
-			if (m_pCurrentFindReplaceDialog->IsDialogMessage(pMsg))
-			{
-				return TRUE;
-			}
-		}
-
 		const bool isEditorMessageTarget =
 			m_view.m_hWnd != nullptr &&
 			(pMsg->hwnd == m_view.m_hWnd || pMsg->hwnd == m_hWndClient);
-		if (/*pMsg->message == WM_KEYDOWN || */pMsg->message == WM_KEYUP)
+		if (pMsg->message == WM_KEYUP)
 		{
 			if (isEditorMessageTarget && pMsg->wParam >= VK_PRIOR && pMsg->wParam <= VK_DOWN)
 			{
@@ -536,7 +520,7 @@ public:
 			return TRUE;
 		}
 
-		return m_view.PreTranslateMessage(pMsg);
+		return FALSE;
 	}
 
 	virtual BOOL OnIdle()
@@ -576,7 +560,6 @@ public:
 		MESSAGE_HANDLER(WM_EXITMENULOOP, OnExitMenuLoop)
 		MESSAGE_HANDLER(WM_MENUSELECT, OnMenuSelect)
 		MESSAGE_HANDLER(WM_DROPFILES, OnDropFiles)
-		MESSAGE_HANDLER(UWM_FINDMSGSTRING, OnFindMsgString)
 		COMMAND_ID_HANDLER(ID_APP_EXIT, OnFileExit)
 		COMMAND_ID_HANDLER(ID_FILE_OPEN, OnFileOpen)
 		COMMAND_ID_HANDLER(ID_FILE_SAVE, OnFileSave)
@@ -614,8 +597,11 @@ public:
 		COMMAND_ID_HANDLER(LANG_SWEDISH, OnChangeLanguage)
 		COMMAND_ID_HANDLER(LANG_POLISH, OnChangeLanguage)
 		COMMAND_ID_HANDLER(LANG_RUSSIAN, OnChangeLanguage)
-		COMMAND_ID_HANDLER(ID_STEGANOS_PASSWORD_MANAGER, OnSetEncryptionMode)
-		COMMAND_ID_HANDLER(ID_STEGANOS_SAFE, OnSetEncryptionMode)
+		COMMAND_ID_HANDLER(ID_ENCRYPTION_SCRYPT, OnSetEncryptionMode)
+		COMMAND_ID_HANDLER(ID_ENCRYPTION_PBKDF2, OnSetEncryptionMode)
+		COMMAND_ID_HANDLER(ID_VIEW_MARKDOWN, OnMarkdown)
+		COMMAND_ID_HANDLER(ID_MARKDOWN_BOLD, OnMarkdownEmphasis)
+		COMMAND_ID_HANDLER(ID_MARKDOWN_ITALIC, OnMarkdownEmphasis)
 		COMMAND_ID_HANDLER(ID_VIEW_COMMAND_PALETTE, OnViewCommandPalette)
 		COMMAND_ID_HANDLER(ID_THEME_SYSTEM, OnChangeTheme)
 		COMMAND_ID_HANDLER(ID_THEME_LIGHT, OnChangeTheme)
@@ -638,19 +624,110 @@ public:
 		CHAIN_MSG_MAP(CFrameWindowImpl<CMainFrame>)
 	END_MSG_MAP()
 
-	std::string GetText()
+	bool IsMarkdownVisible() const { return m_preview.handle() != nullptr; }
+
+	void ClosePreview()
 	{
+		if (!IsMarkdownVisible()) return;
+		m_preview.close();
+		m_view.ShowWindow(SW_SHOWNA);
+		m_view.SetFocus();
+		::CheckMenuItem(GetMainMenuHandle(), ID_VIEW_MARKDOWN, MF_BYCOMMAND | MF_UNCHECKED);
+		InvalidateTopBar();
+	}
+
+	void RenderPreview()
+	{
+		auto source = GetText();
+		const bool rendered = m_preview.render(*this, source, m_viewTextColor, m_viewBackgroundColor,
+			m_findPanelAccentColor, m_nFontSize, m_isDarkThemeApplied);
+		CryptoPP::SecureWipeBuffer(source.data(), source.size());
+		if (!rendered)
+		{
+			ClosePreview();
+			Utils::MessageBox(*this, WSTR(IDS_MARKDOWN_FAILED), MB_OK | MB_ICONINFORMATION);
+			return;
+		}
+		ApplyWindowThemeName(m_preview.handle(), L"Explorer");
+		ApplyDarkModeForWindow(m_preview.handle());
+		m_view.ShowWindow(SW_HIDE);
+		LayoutMainControls();
+		::ShowWindow(m_preview.handle(), SW_SHOWNA);
+		::SetFocus(m_preview.handle());
+		::HideCaret(m_preview.handle());
+		::CheckMenuItem(GetMainMenuHandle(), ID_VIEW_MARKDOWN, MF_BYCOMMAND | MF_CHECKED);
+		InvalidateTopBar();
+	}
+
+	bool CanFormatMarkdown() const
+	{
+		return !IsMarkdownVisible() && m_view.m_hWnd && ::GetFocus() == m_view.m_hWnd;
+	}
+
+	LRESULT OnMarkdownEmphasis(WORD, WORD command, HWND, BOOL&)
+	{
+		if (!CanFormatMarkdown()) return 0;
+
+		int first = 0, last = 0;
+		m_view.GetSel(first, last);
+		const int width = command == ID_MARKDOWN_BOLD ? 2 : 1;
+		// Read only through the closing markers. EDIT offsets are UTF-16 code units.
 		const int length = m_view.GetWindowTextLength();
-		std::wstring wideText(static_cast<size_t>(length) + 1, L'\0');
-		if (length > 0)
+		if (first < 0 || last < first || last > length) return 0;
+		const int end = last + (std::min)(length - last, 3);
+		// Leave room on both sides to wrap the selection in this same wiped buffer.
+		CryptoPP::SecBlock<wchar_t> buffer(static_cast<size_t>(end) + 2 * width + 1);
+		auto* text = buffer.data() + width;
+		if (::GetWindowTextW(m_view, text, end + 1) != end ||
+			IS_LOW_SURROGATE(text[first]) || IS_LOW_SURROGATE(text[last])) return 0;
+
+		int pairs = 0;
+		while (pairs < 3 && first > pairs && last + pairs < end &&
+			text[first - pairs - 1] == L'*' && text[last + pairs] == L'*')
 		{
-			::GetWindowTextW(m_view, wideText.data(), length + 1);
+			++pairs;
 		}
-		if (!wideText.empty() && wideText.back() == L'\0')
+		// A triple run combines bold and italic. A double run is bold only.
+		const bool remove = pairs == width || pairs == 3;
+		FinishTyping();
+		const size_t growth = remove ? 0 : 2 * width;
+		if (growth && (length + growth > m_view.GetLimitText() ||
+			m_currentBuffer.m_strText.size() + growth > LockNote::Core::CryptoService::MaxSupportedPlaintextBytes()))
 		{
-			wideText.pop_back();
+			::MessageBeep(MB_ICONWARNING);
+			return 0;
 		}
-		return wstring_to_utf8(wideText);
+
+		const int padding = remove ? 0 : width;
+		auto* replacement = text + first - padding;
+		std::fill_n(replacement, padding, L'*');
+		std::fill_n(text + last, padding, L'*');
+		text[last + padding] = L'\0';
+
+		m_currentBuffer.m_nStartChar = first;
+		m_currentBuffer.m_nEndChar = last;
+		if (remove) m_view.SetSel(first - width, last + width);
+		m_view.ReplaceSel(replacement, TRUE);
+		const int shift = remove ? -width : width;
+		m_view.SetSel(first + shift, last + shift);
+		FinishTyping();
+		return 0;
+	}
+
+	LRESULT OnMarkdown(WORD, WORD, HWND, BOOL&)
+	{
+		if (IsMarkdownVisible()) ClosePreview();
+		else
+		{
+			if (m_isFindPanelVisible) SetFindPanelVisible(false);
+			RenderPreview();
+		}
+		return 0;
+	}
+
+	std::string GetText() const
+	{
+		return wstring_to_utf8(GetControlText(m_view));
 	}
 
 	bool SaveTextToFile(const std::string& path, const std::string& text, std::string& password,
@@ -1243,7 +1320,7 @@ public:
 			constexpr DWORD DWMWA_MICA_EFFECT = 1029;
 			constexpr DWORD DWMSBT_NONE = 1;
 			const COLORREF captionColor = m_titleBarBackgroundColor;
-			const COLORREF borderColor = BlendColors(captionColor, m_topBarTextColor, m_isDarkThemeApplied ? 22 : 14);
+			const COLORREF borderColor = DialogStyle::BlendColors(captionColor, m_topBarTextColor, m_isDarkThemeApplied ? 22 : 14);
 			const COLORREF textColor = m_topBarTextColor;
 			const DWORD cornerPreference = UseCustomTitleBar() ? 2U : 0U; // DWMWCP_ROUND / DWMWCP_DEFAULT
 			const DWORD backdropType = DWMSBT_NONE;
@@ -1397,11 +1474,6 @@ public:
 		::FreeLibrary(hUxTheme);
 	}
 
-	static LPCWSTR GetFindDialogOwnerPropName()
-	{
-		return L"LockNote2.FindDialogOwner";
-	}
-
 	static LPCWSTR GetChromeResizeOwnerPropName()
 	{
 		return L"LockNote2.ChromeResizeOwner";
@@ -1507,6 +1579,26 @@ public:
 		if (originalProc != nullptr)
 		{
 			const LRESULT result = ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
+			if (self && self->m_isDarkThemeApplied && (uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) &&
+				(hWnd == self->m_hFindPanelFindEdit || hWnd == self->m_hFindPanelReplaceEdit) &&
+				::GetFocus() != hWnd && ::GetWindowTextLengthW(hWnd) == 0)
+			{
+				HDC dc = wParam ? reinterpret_cast<HDC>(wParam) : ::GetDC(hWnd);
+				if (dc)
+				{
+					const int state = ::SaveDC(dc);
+					RECT rc{};
+					::SendMessageW(hWnd, EM_GETRECT, 0, reinterpret_cast<LPARAM>(&rc));
+					::SelectObject(dc, reinterpret_cast<HFONT>(::SendMessageW(hWnd, WM_GETFONT, 0, 0)));
+					::SetTextColor(dc, self->m_statusBarTextColor);
+					::SetBkMode(dc, TRANSPARENT);
+					const auto hint = hWnd == self->m_hFindPanelFindEdit ?
+						self->GetFindPanelFindCueText() : self->GetFindPanelReplaceCueText();
+					::DrawTextW(dc, hint.c_str(), -1, &rc, DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+					::RestoreDC(dc, state);
+					if (!wParam) ::ReleaseDC(hWnd, dc);
+				}
+			}
 			if ((uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) && self && hWnd == self->m_view.m_hWnd &&
 				self->m_showEditorHint && ::GetWindowTextLengthW(hWnd) == 0)
 			{
@@ -1523,778 +1615,6 @@ public:
 			return result;
 		}
 		return ::DefWindowProcW(hWnd, uMsg, wParam, lParam);
-	}
-
-	void AttachFindDialogSubclass(HWND hFindDlg)
-	{
-		if (hFindDlg == nullptr || !::IsWindow(hFindDlg))
-		{
-			return;
-		}
-
-		const auto currentProc = reinterpret_cast<WNDPROC>(::GetWindowLongPtrW(hFindDlg, GWLP_WNDPROC));
-		const auto findDialogProc = static_cast<WNDPROC>(&CMainFrame::FindDialogWindowProc);
-		if (currentProc == findDialogProc && m_findDialogOriginalProc != nullptr)
-		{
-			::SetPropW(hFindDlg, GetFindDialogOwnerPropName(), reinterpret_cast<HANDLE>(this));
-			return;
-		}
-
-		m_findDialogOriginalProc = currentProc;
-		::SetPropW(hFindDlg, GetFindDialogOwnerPropName(), reinterpret_cast<HANDLE>(this));
-		::SetWindowLongPtrW(hFindDlg, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(findDialogProc));
-	}
-
-	void DetachFindDialogSubclass(HWND hFindDlg)
-	{
-		if (hFindDlg == nullptr || !::IsWindow(hFindDlg))
-		{
-			return;
-		}
-
-		const auto findDialogProc = static_cast<WNDPROC>(&CMainFrame::FindDialogWindowProc);
-		const auto currentProc = reinterpret_cast<WNDPROC>(::GetWindowLongPtrW(hFindDlg, GWLP_WNDPROC));
-		if (currentProc == findDialogProc && m_findDialogOriginalProc != nullptr)
-		{
-			::SetWindowLongPtrW(hFindDlg, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(m_findDialogOriginalProc));
-		}
-
-		::RemovePropW(hFindDlg, GetFindDialogOwnerPropName());
-		m_findDialogOriginalProc = nullptr;
-	}
-
-	static LRESULT CALLBACK FindDialogWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
-	{
-		auto* self = reinterpret_cast<CMainFrame*>(::GetPropW(hWnd, GetFindDialogOwnerPropName()));
-		WNDPROC originalProc = (self != nullptr) ? self->m_findDialogOriginalProc : nullptr;
-		if (uMsg == WM_PAINT && originalProc != nullptr)
-		{
-			const LRESULT result = ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
-			if (self != nullptr)
-			{
-				self->DrawFindDialogGroupBoxOverlay(hWnd);
-			}
-			return result;
-		}
-		if ((uMsg == WM_SIZE || uMsg == WM_WINDOWPOSCHANGED) && originalProc != nullptr)
-		{
-			const LRESULT result = ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
-			if (self != nullptr && self->m_isDarkThemeApplied)
-			{
-				self->DrawFindDialogGroupBoxOverlay(hWnd);
-			}
-			return result;
-		}
-
-		if (self != nullptr && self->m_isDarkThemeApplied)
-		{
-			switch (uMsg)
-			{
-			case WM_COMMAND:
-				break;
-			case WM_DRAWITEM:
-			{
-				const auto* pDrawItem = reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
-				if (self->DrawFindDialogButton(pDrawItem))
-				{
-					return TRUE;
-				}
-				break;
-			}
-			case WM_ERASEBKGND:
-			{
-				if (self->m_frameBackgroundBrush.m_hBrush)
-				{
-					RECT rcClient{};
-					::GetClientRect(hWnd, &rcClient);
-					::FillRect(reinterpret_cast<HDC>(wParam), &rcClient, self->m_frameBackgroundBrush.m_hBrush);
-					return TRUE;
-				}
-				break;
-			}
-			case WM_CTLCOLORDLG:
-			case WM_CTLCOLORSTATIC:
-			{
-				if (self->m_frameBackgroundBrush.m_hBrush)
-				{
-					HDC hdc = reinterpret_cast<HDC>(wParam);
-					::SetBkMode(hdc, TRANSPARENT);
-					::SetBkColor(hdc, self->m_frameBackgroundColor);
-					::SetTextColor(hdc, self->m_topBarTextColor);
-					return reinterpret_cast<LRESULT>(self->m_frameBackgroundBrush.m_hBrush);
-				}
-				break;
-			}
-			case WM_CTLCOLORBTN:
-			{
-				if (self->m_frameBackgroundBrush.m_hBrush)
-				{
-					HDC hdc = reinterpret_cast<HDC>(wParam);
-					HWND hControl = reinterpret_cast<HWND>(lParam);
-					const LONG_PTR style = (hControl != nullptr) ? ::GetWindowLongPtrW(hControl, GWL_STYLE) : 0;
-					const LONG_PTR buttonType = style & BS_TYPEMASK;
-					const bool isRadioOrCheck =
-						buttonType == BS_AUTORADIOBUTTON ||
-						buttonType == BS_RADIOBUTTON ||
-						buttonType == BS_AUTO3STATE ||
-						buttonType == BS_3STATE ||
-						buttonType == BS_AUTOCHECKBOX ||
-						buttonType == BS_CHECKBOX ||
-						buttonType == BS_GROUPBOX;
-					if (isRadioOrCheck)
-					{
-						::SetBkMode(hdc, TRANSPARENT);
-						::SetBkColor(hdc, self->m_frameBackgroundColor);
-						::SetTextColor(hdc, self->m_topBarTextColor);
-						return reinterpret_cast<LRESULT>(self->m_frameBackgroundBrush.m_hBrush);
-					}
-				}
-				break;
-			}
-			case WM_CTLCOLOREDIT:
-			{
-				HDC hdc = reinterpret_cast<HDC>(wParam);
-				::SetBkMode(hdc, OPAQUE);
-				::SetBkColor(hdc, self->m_viewBackgroundColor);
-				::SetTextColor(hdc, self->m_viewTextColor);
-				if (self->m_viewBackgroundBrush.m_hBrush)
-				{
-					return reinterpret_cast<LRESULT>(self->m_viewBackgroundBrush.m_hBrush);
-				}
-				if (self->m_frameBackgroundBrush.m_hBrush)
-				{
-					return reinterpret_cast<LRESULT>(self->m_frameBackgroundBrush.m_hBrush);
-				}
-				break;
-			}
-			default:
-				break;
-			}
-		}
-
-		if (uMsg == WM_NCDESTROY && self != nullptr)
-		{
-			::RemovePropW(hWnd, GetFindDialogOwnerPropName());
-			self->m_findDialogOriginalProc = nullptr;
-		}
-
-		if (originalProc != nullptr)
-		{
-			return ::CallWindowProcW(originalProc, hWnd, uMsg, wParam, lParam);
-		}
-		return ::DefWindowProcW(hWnd, uMsg, wParam, lParam);
-	}
-
-	static HWND FindFirstGroupBoxControl(HWND hParent)
-	{
-		if (hParent == nullptr)
-		{
-			return nullptr;
-		}
-
-		HWND hChild = nullptr;
-		while ((hChild = ::FindWindowExW(hParent, hChild, L"Button", nullptr)) != nullptr)
-		{
-			const LONG_PTR style = ::GetWindowLongPtrW(hChild, GWL_STYLE);
-			if ((style & BS_TYPEMASK) == BS_GROUPBOX)
-			{
-				return hChild;
-			}
-		}
-		return nullptr;
-	}
-
-	static bool IsFindDialogPushButtonType(const LONG_PTR buttonType)
-	{
-		return
-			buttonType == BS_PUSHBUTTON ||
-			buttonType == BS_DEFPUSHBUTTON ||
-			buttonType == BS_OWNERDRAW;
-	}
-
-	static bool IsFindDialogCheckboxControlId(const int controlId)
-	{
-		return controlId == chx1 || controlId == chx2;
-	}
-
-	static bool IsFindDialogDirectionRadioControlId(const int controlId)
-	{
-		return controlId == rad1 || controlId == rad2;
-	}
-
-	static bool IsFindDialogToggleControlId(const int controlId)
-	{
-		return IsFindDialogCheckboxControlId(controlId) || IsFindDialogDirectionRadioControlId(controlId);
-	}
-
-	void NormalizeFindDialogEditStyles(HWND hEdit) const
-	{
-		if (!m_isDarkThemeApplied || hEdit == nullptr || !::IsWindow(hEdit))
-		{
-			return;
-		}
-
-		bool changed = false;
-		const LONG_PTR exStyle = ::GetWindowLongPtrW(hEdit, GWL_EXSTYLE);
-		const LONG_PTR desiredExStyle = exStyle & ~WS_EX_CLIENTEDGE & ~WS_EX_STATICEDGE & ~WS_EX_WINDOWEDGE;
-		if (desiredExStyle != exStyle)
-		{
-			::SetWindowLongPtrW(hEdit, GWL_EXSTYLE, desiredExStyle);
-			changed = true;
-		}
-
-		const LONG_PTR style = ::GetWindowLongPtrW(hEdit, GWL_STYLE);
-		const LONG_PTR desiredStyle = style | WS_BORDER;
-		if (desiredStyle != style)
-		{
-			::SetWindowLongPtrW(hEdit, GWL_STYLE, desiredStyle);
-			changed = true;
-		}
-
-		if (changed)
-		{
-			::SetWindowPos(
-				hEdit,
-				nullptr,
-				0,
-				0,
-				0,
-				0,
-				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-		}
-	}
-
-	void UpdateFindDialogButtonStyles(HWND hButton) const
-	{
-		if (hButton == nullptr || !::IsWindow(hButton))
-		{
-			return;
-		}
-
-		const int controlId = ::GetDlgCtrlID(hButton);
-		const LONG_PTR style = ::GetWindowLongPtrW(hButton, GWL_STYLE);
-		const LONG_PTR buttonType = style & BS_TYPEMASK;
-		const bool isToggleControl = IsFindDialogToggleControlId(controlId);
-		const bool useOwnerDraw = m_isDarkThemeApplied &&
-			(controlId == IDOK || controlId == IDCANCEL || (IsFindDialogPushButtonType(buttonType) && !isToggleControl));
-
-		LONG_PTR desiredStyle = style;
-		if (useOwnerDraw)
-		{
-			desiredStyle = (style & ~BS_TYPEMASK) | BS_OWNERDRAW;
-		}
-		else if (buttonType == BS_OWNERDRAW)
-		{
-			LONG_PTR restoreButtonType = BS_PUSHBUTTON;
-			if (controlId == IDOK)
-			{
-				restoreButtonType = BS_DEFPUSHBUTTON;
-			}
-			else if (IsFindDialogDirectionRadioControlId(controlId))
-			{
-				restoreButtonType = BS_AUTORADIOBUTTON;
-			}
-			else if (IsFindDialogCheckboxControlId(controlId))
-			{
-				restoreButtonType = BS_AUTOCHECKBOX;
-			}
-			desiredStyle = (style & ~BS_TYPEMASK) | restoreButtonType;
-		}
-
-		if (desiredStyle != style)
-		{
-			::SetWindowLongPtrW(hButton, GWL_STYLE, desiredStyle);
-			::SetWindowPos(
-				hButton,
-				nullptr,
-				0,
-				0,
-				0,
-				0,
-				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-		}
-	}
-
-	bool DrawFindDialogToggleButton(const DRAWITEMSTRUCT* pDrawItem, const HWND hButton) const
-	{
-		if (pDrawItem == nullptr || hButton == nullptr || !::IsWindow(hButton))
-		{
-			return false;
-		}
-
-		const int controlId = ::GetDlgCtrlID(hButton);
-		const bool isCheckbox = IsFindDialogCheckboxControlId(controlId);
-		const bool isDirectionRadio = IsFindDialogDirectionRadioControlId(controlId);
-		if (!isCheckbox && !isDirectionRadio)
-		{
-			return false;
-		}
-
-		HDC hdc = pDrawItem->hDC;
-		const RECT rc = pDrawItem->rcItem;
-		const bool isDisabled = (pDrawItem->itemState & ODS_DISABLED) != 0;
-		const bool hasFocus = (pDrawItem->itemState & ODS_FOCUS) != 0;
-		const bool isChecked = (::SendMessageW(hButton, BM_GETCHECK, 0, 0) == BST_CHECKED);
-		const int dpiX = GetDeviceCaps(hdc, LOGPIXELSX);
-
-		CBrush backgroundBrush;
-		backgroundBrush.CreateSolidBrush(m_frameBackgroundColor);
-		::FillRect(hdc, &rc, backgroundBrush);
-
-		const int glyphSize = MulDiv(14, dpiX, 96);
-		const int leftInset = MulDiv(2, dpiX, 96);
-		const int glyphTop = rc.top + ((rc.bottom - rc.top - glyphSize) / 2);
-		RECT rcGlyph{
-			rc.left + leftInset,
-			glyphTop,
-			rc.left + leftInset + glyphSize,
-			glyphTop + glyphSize
-		};
-
-		const COLORREF borderColor = isDisabled ? RGB(112, 112, 112) : RGB(178, 178, 178);
-		const COLORREF fillColor = RGB(35, 35, 35);
-		const COLORREF accentColor = RGB(77, 166, 255);
-		const COLORREF textColor = isDisabled ? RGB(128, 128, 128) : m_topBarTextColor;
-
-		if (isCheckbox)
-		{
-			HBRUSH hFillBrush = ::CreateSolidBrush(fillColor);
-			HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, borderColor);
-			HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-			HGDIOBJ hOldBrush = hFillBrush ? ::SelectObject(hdc, hFillBrush) : nullptr;
-			::Rectangle(hdc, rcGlyph.left, rcGlyph.top, rcGlyph.right, rcGlyph.bottom);
-			if (hOldBrush != nullptr)
-			{
-				::SelectObject(hdc, hOldBrush);
-			}
-			if (hOldPen != nullptr)
-			{
-				::SelectObject(hdc, hOldPen);
-			}
-			if (hBorderPen != nullptr)
-			{
-				::DeleteObject(hBorderPen);
-			}
-			if (hFillBrush != nullptr)
-			{
-				::DeleteObject(hFillBrush);
-			}
-
-			if (isChecked)
-			{
-				HPEN hCheckPen = ::CreatePen(PS_SOLID, (std::max)(1, MulDiv(2, dpiX, 96)), accentColor);
-				HGDIOBJ hOldCheckPen = hCheckPen ? ::SelectObject(hdc, hCheckPen) : nullptr;
-				::MoveToEx(hdc, rcGlyph.left + MulDiv(3, dpiX, 96), rcGlyph.top + MulDiv(7, dpiX, 96), nullptr);
-				::LineTo(hdc, rcGlyph.left + MulDiv(6, dpiX, 96), rcGlyph.bottom - MulDiv(3, dpiX, 96));
-				::LineTo(hdc, rcGlyph.right - MulDiv(2, dpiX, 96), rcGlyph.top + MulDiv(3, dpiX, 96));
-				if (hOldCheckPen != nullptr)
-				{
-					::SelectObject(hdc, hOldCheckPen);
-				}
-				if (hCheckPen != nullptr)
-				{
-					::DeleteObject(hCheckPen);
-				}
-			}
-		}
-		else
-		{
-			HBRUSH hFillBrush = ::CreateSolidBrush(fillColor);
-			HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, borderColor);
-			HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-			HGDIOBJ hOldBrush = hFillBrush ? ::SelectObject(hdc, hFillBrush) : nullptr;
-			::Ellipse(hdc, rcGlyph.left, rcGlyph.top, rcGlyph.right, rcGlyph.bottom);
-			if (hOldBrush != nullptr)
-			{
-				::SelectObject(hdc, hOldBrush);
-			}
-			if (hOldPen != nullptr)
-			{
-				::SelectObject(hdc, hOldPen);
-			}
-			if (hBorderPen != nullptr)
-			{
-				::DeleteObject(hBorderPen);
-			}
-			if (hFillBrush != nullptr)
-			{
-				::DeleteObject(hFillBrush);
-			}
-
-			if (isChecked)
-			{
-				RECT rcDot = rcGlyph;
-				::InflateRect(&rcDot, -MulDiv(4, dpiX, 96), -MulDiv(4, dpiX, 96));
-				HBRUSH hDotBrush = ::CreateSolidBrush(accentColor);
-				HGDIOBJ hOldDotPen = ::SelectObject(hdc, ::GetStockObject(NULL_PEN));
-				HGDIOBJ hOldDotBrush = hDotBrush ? ::SelectObject(hdc, hDotBrush) : nullptr;
-				::Ellipse(hdc, rcDot.left, rcDot.top, rcDot.right, rcDot.bottom);
-				if (hOldDotBrush != nullptr)
-				{
-					::SelectObject(hdc, hOldDotBrush);
-				}
-				if (hOldDotPen != nullptr)
-				{
-					::SelectObject(hdc, hOldDotPen);
-				}
-				if (hDotBrush != nullptr)
-				{
-					::DeleteObject(hDotBrush);
-				}
-			}
-		}
-
-		wchar_t caption[160]{};
-		::GetWindowTextW(hButton, caption, static_cast<int>(std::size(caption)));
-		::SetBkMode(hdc, TRANSPARENT);
-		::SetTextColor(hdc, textColor);
-		RECT rcText = rc;
-		rcText.left = rcGlyph.right + MulDiv(8, dpiX, 96);
-		::DrawTextW(hdc, caption, -1, &rcText, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-		if (hasFocus && !isDisabled)
-		{
-			RECT rcFocus = rcText;
-			rcFocus.right = (std::max)(rcFocus.left + 1, rcFocus.right - MulDiv(2, dpiX, 96));
-			::InflateRect(&rcFocus, -1, -2);
-			::DrawFocusRect(hdc, &rcFocus);
-		}
-
-		return true;
-	}
-
-	bool DrawFindDialogButton(const DRAWITEMSTRUCT* pDrawItem) const
-	{
-		if (!m_isDarkThemeApplied || pDrawItem == nullptr || pDrawItem->CtlType != ODT_BUTTON)
-		{
-			return false;
-		}
-
-		const HWND hButton = pDrawItem->hwndItem;
-		if (hButton == nullptr || !::IsWindow(hButton))
-		{
-			return false;
-		}
-
-		const LONG_PTR style = ::GetWindowLongPtrW(hButton, GWL_STYLE);
-		if ((style & BS_TYPEMASK) != BS_OWNERDRAW)
-		{
-			return false;
-		}
-
-		if (DrawFindDialogToggleButton(pDrawItem, hButton))
-		{
-			return true;
-		}
-
-		HDC hdc = pDrawItem->hDC;
-		RECT rc = pDrawItem->rcItem;
-		const bool isDisabled = (pDrawItem->itemState & ODS_DISABLED) != 0;
-		const bool isPressed = (pDrawItem->itemState & ODS_SELECTED) != 0;
-		const bool isHot = (pDrawItem->itemState & ODS_HOTLIGHT) != 0;
-		const bool isDefault = (pDrawItem->itemState & ODS_DEFAULT) != 0;
-		const bool hasFocus = (pDrawItem->itemState & ODS_FOCUS) != 0;
-
-		COLORREF backgroundColor = RGB(44, 44, 44);
-		COLORREF borderColor = RGB(124, 124, 124);
-		COLORREF textColor = m_topBarTextColor;
-		if (isDisabled)
-		{
-			backgroundColor = RGB(50, 50, 50);
-			borderColor = RGB(88, 88, 88);
-			textColor = RGB(130, 130, 130);
-		}
-		else if (isPressed)
-		{
-			backgroundColor = RGB(62, 62, 62);
-			borderColor = RGB(140, 140, 140);
-		}
-		else if (isHot)
-		{
-			backgroundColor = RGB(55, 55, 55);
-			borderColor = RGB(150, 150, 150);
-		}
-		else if (isDefault)
-		{
-			borderColor = RGB(168, 168, 168);
-		}
-
-		CBrush backgroundBrush;
-		backgroundBrush.CreateSolidBrush(backgroundColor);
-		::FillRect(hdc, &rc, backgroundBrush);
-
-		HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, borderColor);
-		HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-		HGDIOBJ hOldBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
-		::Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
-		if (hOldBrush != nullptr)
-		{
-			::SelectObject(hdc, hOldBrush);
-		}
-		if (hOldPen != nullptr)
-		{
-			::SelectObject(hdc, hOldPen);
-		}
-		if (hBorderPen != nullptr)
-		{
-			::DeleteObject(hBorderPen);
-		}
-
-		wchar_t caption[128]{};
-		::GetWindowTextW(hButton, caption, static_cast<int>(std::size(caption)));
-		::SetBkMode(hdc, TRANSPARENT);
-		::SetTextColor(hdc, textColor);
-		RECT rcText = rc;
-		rcText.left += 6;
-		rcText.right -= 6;
-		::DrawTextW(hdc, caption, -1, &rcText, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_HIDEPREFIX | DT_END_ELLIPSIS);
-
-		if (hasFocus && !isDisabled)
-		{
-			RECT rcFocus = rc;
-			::InflateRect(&rcFocus, -4, -4);
-			::DrawFocusRect(hdc, &rcFocus);
-		}
-
-		return true;
-	}
-
-	void SyncFindDialogGroupBoxVisibility(HWND hFindDlg) const
-	{
-		const HWND hGroupBox = FindFirstGroupBoxControl(hFindDlg);
-		if (hGroupBox == nullptr)
-		{
-			return;
-		}
-
-		::ShowWindow(hGroupBox, m_isDarkThemeApplied ? SW_HIDE : SW_SHOWNA);
-	}
-
-	void DrawFindDialogGroupBoxOverlay(HWND hFindDlg) const
-	{
-		if (!m_isDarkThemeApplied || hFindDlg == nullptr || !::IsWindow(hFindDlg))
-		{
-			return;
-		}
-
-		const HWND hGroupBox = FindFirstGroupBoxControl(hFindDlg);
-		if (hGroupBox == nullptr || ::IsWindowVisible(hGroupBox))
-		{
-			return;
-		}
-
-		RECT rcGroup{};
-		::GetWindowRect(hGroupBox, &rcGroup);
-		::MapWindowPoints(nullptr, hFindDlg, reinterpret_cast<LPPOINT>(&rcGroup), 2);
-		if (rcGroup.right <= rcGroup.left || rcGroup.bottom <= rcGroup.top)
-		{
-			return;
-		}
-
-		wchar_t caption[128]{};
-		::GetWindowTextW(hGroupBox, caption, static_cast<int>(std::size(caption)));
-		const int captionLength = lstrlenW(caption);
-
-		HDC hdc = ::GetDC(hFindDlg);
-		if (hdc == nullptr)
-		{
-			return;
-		}
-
-		HFONT hOldFont = reinterpret_cast<HFONT>(::SelectObject(hdc, GetUiFontHandle()));
-		::SetTextColor(hdc, m_topBarTextColor);
-		::SetBkColor(hdc, m_frameBackgroundColor);
-		::SetBkMode(hdc, TRANSPARENT);
-
-		const int dpiX = GetDeviceCaps(hdc, LOGPIXELSX);
-		const int titleInset = MulDiv(9, dpiX, 96);
-		const int captionPadding = MulDiv(4, dpiX, 96);
-		const int titleGap = MulDiv(2, dpiX, 96);
-		const int minBorderTopOffset = MulDiv(6, dpiX, 96);
-
-		SIZE captionSize{};
-		if (captionLength > 0)
-		{
-			::GetTextExtentPoint32W(hdc, caption, captionLength, &captionSize);
-		}
-
-		const int textHeight = (std::max)(static_cast<int>(captionSize.cy), MulDiv(13, dpiX, 96));
-		const int borderTop = rcGroup.top + (std::max)(textHeight / 2, minBorderTopOffset);
-		const int borderLeft = rcGroup.left;
-		const int borderRight = rcGroup.right - 1;
-		const int borderBottom = rcGroup.bottom - 1;
-		if (borderRight <= borderLeft || borderBottom <= borderTop)
-		{
-			if (hOldFont != nullptr)
-			{
-				::SelectObject(hdc, hOldFont);
-			}
-			::ReleaseDC(hFindDlg, hdc);
-			return;
-		}
-
-		const RECT rcTitleText{
-			rcGroup.left + titleInset,
-			rcGroup.top,
-			rcGroup.left + titleInset + static_cast<int>(captionSize.cx),
-			rcGroup.top + textHeight
-		};
-
-		RECT rcTitleBackground{
-			rcTitleText.left - captionPadding,
-			rcTitleText.top,
-			rcTitleText.right + captionPadding,
-			rcTitleText.bottom
-		};
-		if (m_frameBackgroundBrush.m_hBrush)
-		{
-			::FillRect(hdc, &rcTitleBackground, m_frameBackgroundBrush.m_hBrush);
-		}
-		else
-		{
-			::SetDCBrushColor(hdc, m_frameBackgroundColor);
-			::FillRect(hdc, &rcTitleBackground, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
-		}
-
-		HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, RGB(98, 98, 98));
-		HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-		if (hOldPen != nullptr)
-		{
-			if (captionLength > 0)
-			{
-				const int topLineLeftEnd = (std::max)(borderLeft, static_cast<int>(rcTitleBackground.left) - titleGap);
-				const int topLineRightStart = (std::min)(borderRight, static_cast<int>(rcTitleBackground.right) + titleGap);
-				if (topLineLeftEnd > borderLeft)
-				{
-					::MoveToEx(hdc, borderLeft, borderTop, nullptr);
-					::LineTo(hdc, topLineLeftEnd, borderTop);
-				}
-				if (topLineRightStart < borderRight)
-				{
-					::MoveToEx(hdc, topLineRightStart, borderTop, nullptr);
-					::LineTo(hdc, borderRight, borderTop);
-				}
-			}
-			else
-			{
-				::MoveToEx(hdc, borderLeft, borderTop, nullptr);
-				::LineTo(hdc, borderRight, borderTop);
-			}
-			::MoveToEx(hdc, borderLeft, borderTop, nullptr);
-			::LineTo(hdc, borderLeft, borderBottom);
-			::MoveToEx(hdc, borderRight, borderTop, nullptr);
-			::LineTo(hdc, borderRight, borderBottom);
-			::MoveToEx(hdc, borderLeft, borderBottom, nullptr);
-			::LineTo(hdc, borderRight, borderBottom);
-		}
-
-		if (captionLength > 0)
-		{
-			RECT rcCaptionDraw = rcTitleText;
-			::DrawTextW(hdc, caption, captionLength, &rcCaptionDraw, DT_SINGLELINE | DT_LEFT | DT_VCENTER | DT_NOPREFIX);
-		}
-
-		if (hOldPen != nullptr)
-		{
-			::SelectObject(hdc, hOldPen);
-		}
-		if (hBorderPen != nullptr)
-		{
-			::DeleteObject(hBorderPen);
-		}
-		if (hOldFont != nullptr)
-		{
-			::SelectObject(hdc, hOldFont);
-		}
-		::ReleaseDC(hFindDlg, hdc);
-	}
-
-	void CenterFindDialogToMainWindow(HWND hFindDlg) const
-	{
-		if (hFindDlg == nullptr || !::IsWindow(hFindDlg) || m_hWnd == nullptr || !::IsWindow(m_hWnd))
-		{
-			return;
-		}
-
-		RECT rcDialog{};
-		RECT rcMain{};
-		::GetWindowRect(hFindDlg, &rcDialog);
-		::GetWindowRect(m_hWnd, &rcMain);
-
-		const int dialogWidth = rcDialog.right - rcDialog.left;
-		const int dialogHeight = rcDialog.bottom - rcDialog.top;
-		if (dialogWidth <= 0 || dialogHeight <= 0)
-		{
-			return;
-		}
-
-		HMONITOR hMonitor = ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
-		MONITORINFO monitorInfo{ sizeof(monitorInfo) };
-		if (hMonitor == nullptr || !::GetMonitorInfoW(hMonitor, &monitorInfo))
-		{
-			return;
-		}
-
-		const RECT rcWork = monitorInfo.rcWork;
-		int x = rcMain.left + ((rcMain.right - rcMain.left) - dialogWidth) / 2;
-		int y = rcMain.top + ((rcMain.bottom - rcMain.top) - dialogHeight) / 2;
-		const int workLeft = static_cast<int>(rcWork.left);
-		const int workTop = static_cast<int>(rcWork.top);
-		const int workRight = static_cast<int>(rcWork.right);
-		const int workBottom = static_cast<int>(rcWork.bottom);
-		x = (std::max)(workLeft, (std::min)(x, workRight - dialogWidth));
-		y = (std::max)(workTop, (std::min)(y, workBottom - dialogHeight));
-
-		::SetWindowPos(
-			hFindDlg,
-			nullptr,
-			x,
-			y,
-			0,
-			0,
-			SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-	}
-
-	bool HandleFindDialogToggleClick(HWND hFindDlg, HWND hControl) const
-	{
-		if (!m_isDarkThemeApplied || hFindDlg == nullptr || hControl == nullptr || !::IsWindow(hControl))
-		{
-			return false;
-		}
-
-		const LONG_PTR style = ::GetWindowLongPtrW(hControl, GWL_STYLE);
-		if ((style & BS_TYPEMASK) != BS_OWNERDRAW)
-		{
-			return false;
-		}
-
-		const int controlId = ::GetDlgCtrlID(hControl);
-		if (IsFindDialogCheckboxControlId(controlId))
-		{
-			const LRESULT oldState = ::SendMessageW(hControl, BM_GETCHECK, 0, 0);
-			::SendMessageW(hControl, BM_SETCHECK, (oldState == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
-			::InvalidateRect(hControl, nullptr, FALSE);
-			return true;
-		}
-
-		if (IsFindDialogDirectionRadioControlId(controlId))
-		{
-			HWND hUp = ::GetDlgItem(hFindDlg, rad1);
-			HWND hDown = ::GetDlgItem(hFindDlg, rad2);
-			if (hUp != nullptr)
-			{
-				::SendMessageW(hUp, BM_SETCHECK, (controlId == rad1) ? BST_CHECKED : BST_UNCHECKED, 0);
-				::InvalidateRect(hUp, nullptr, FALSE);
-			}
-			if (hDown != nullptr)
-			{
-				::SendMessageW(hDown, BM_SETCHECK, (controlId == rad2) ? BST_CHECKED : BST_UNCHECKED, 0);
-				::InvalidateRect(hDown, nullptr, FALSE);
-			}
-			return true;
-		}
-
-		return false;
 	}
 
 	void ApplyWindowDarkFrame(HWND hWndTarget) const
@@ -2332,69 +1652,6 @@ public:
 		::FreeLibrary(hDwmApi);
 	}
 
-	void ApplyFindDialogTheme()
-	{
-		if (m_pCurrentFindReplaceDialog == nullptr || !::IsWindow(m_pCurrentFindReplaceDialog->m_hWnd))
-		{
-			return;
-		}
-
-		const HWND hFindDlg = m_pCurrentFindReplaceDialog->m_hWnd;
-		AttachFindDialogSubclass(hFindDlg);
-		ApplyDarkModeForWindow(hFindDlg);
-		ApplyExplorerTheme(hFindDlg, m_isDarkThemeApplied);
-
-		::EnumChildWindows(
-			hFindDlg,
-			[](HWND hWndChild, LPARAM lParam) -> BOOL
-			{
-				const auto* self = reinterpret_cast<const CMainFrame*>(lParam);
-				if (self != nullptr)
-				{
-					wchar_t className[32]{};
-					::GetClassNameW(hWndChild, className, static_cast<int>(std::size(className)));
-					const bool isButtonClass = ::lstrcmpiW(className, L"Button") == 0;
-					const bool isEditClass = ::lstrcmpiW(className, L"Edit") == 0;
-					const LONG_PTR style = isButtonClass ? ::GetWindowLongPtrW(hWndChild, GWL_STYLE) : 0;
-					const LONG_PTR buttonType = style & BS_TYPEMASK;
-					const int controlId = ::GetDlgCtrlID(hWndChild);
-
-					self->ApplyDarkModeForWindow(hWndChild);
-					if (self->m_isDarkThemeApplied && isButtonClass && buttonType == BS_GROUPBOX)
-					{
-						self->ApplyWindowThemeName(hWndChild, L"");
-					}
-					else if (isButtonClass && (self->IsFindDialogPushButtonType(buttonType) || self->IsFindDialogToggleControlId(controlId)))
-					{
-						self->ApplyWindowThemeName(hWndChild, self->m_isDarkThemeApplied ? L"" : L"Explorer");
-						self->UpdateFindDialogButtonStyles(hWndChild);
-					}
-					else if (self->m_isDarkThemeApplied && isEditClass)
-					{
-						self->ApplyWindowThemeName(hWndChild, L"");
-						self->NormalizeFindDialogEditStyles(hWndChild);
-					}
-					else
-					{
-						self->ApplyExplorerTheme(hWndChild, self->m_isDarkThemeApplied);
-					}
-					if (self->m_fontUi.m_hFont != nullptr)
-					{
-						::SendMessageW(hWndChild, WM_SETFONT, reinterpret_cast<WPARAM>(static_cast<HFONT>(self->m_fontUi)), TRUE);
-					}
-					::SendMessageW(hWndChild, WM_THEMECHANGED, 0, 0);
-				}
-				return TRUE;
-			},
-			reinterpret_cast<LPARAM>(this));
-
-		SyncFindDialogGroupBoxVisibility(hFindDlg);
-		ApplyWindowDarkFrame(hFindDlg);
-		::SendMessageW(hFindDlg, WM_THEMECHANGED, 0, 0);
-		::RedrawWindow(hFindDlg, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
-		DrawFindDialogGroupBoxOverlay(hFindDlg);
-	}
-
 	void ApplyPopupMenuTheme() const
 	{
 		using SetPreferredAppModeFn = int(WINAPI*)(int);
@@ -2424,6 +1681,13 @@ public:
 
 	void ApplyTheme()
 	{
+		::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &m_animateControls, 0);
+		InitializeThemeColors();
+		ApplyThemeToWindows();
+	}
+
+	void InitializeThemeColors()
+	{
 		m_isDarkThemeApplied = ShouldUseDarkTheme();
 		if (m_isDarkThemeApplied)
 		{
@@ -2436,9 +1700,6 @@ public:
 			m_topBarHoverColor = RGB(50, 56, 64);
 			m_topBarPressedColor = RGB(60, 67, 76);
 			m_topBarDividerColor = RGB(48, 54, 62);
-			m_toolbarBackgroundColor = RGB(35, 39, 45);
-			m_toolbarHoverColor = RGB(50, 56, 64);
-			m_toolbarPressedColor = RGB(60, 67, 76);
 			m_statusBarBackgroundColor = m_topBarBackgroundColor;
 			m_statusBarDividerColor = RGB(48, 54, 62);
 			m_statusBarTextColor = RGB(169, 180, 193);
@@ -2465,9 +1726,6 @@ public:
 			m_topBarHoverColor = RGB(231, 233, 238);
 			m_topBarPressedColor = RGB(219, 223, 230);
 			m_topBarDividerColor = RGB(208, 212, 219);
-			m_toolbarBackgroundColor = RGB(245, 247, 250);
-			m_toolbarHoverColor = RGB(226, 230, 238);
-			m_toolbarPressedColor = RGB(214, 220, 232);
 			m_statusBarBackgroundColor = m_topBarBackgroundColor;
 			m_statusBarDividerColor = RGB(216, 220, 227);
 			m_statusBarTextColor = RGB(83, 96, 114);
@@ -2505,6 +1763,11 @@ public:
 			m_findPanelInputBrush.DeleteObject();
 		}
 		m_findPanelInputBrush.CreateSolidBrush(m_findPanelInputBackgroundColor);
+		ApplyTitleBarTheme();
+	}
+
+	void ApplyThemeToWindows()
+	{
 
 		if (m_hWndStatusBar)
 		{
@@ -2516,9 +1779,7 @@ public:
 		NormalizeStatusBarStyles();
 		ApplyStatusBarTheme();
 
-		ApplyTitleBarTheme();
 		ApplyPopupMenuTheme();
-		ApplyFindDialogTheme();
 		EnsureFindPanelControlsCreated();
 		ApplyFindPanelFontsAndTexts();
 		UpdateFindPanelVisibility();
@@ -2578,6 +1839,7 @@ public:
 		{
 			::InvalidateRect(m_hWndStatusBar, nullptr, FALSE);
 		}
+		if (IsMarkdownVisible()) RenderPreview();
 		InvalidateTopBar();
 	}
 
@@ -2626,14 +1888,14 @@ public:
 		m_topBarAnimationTimerActive = false;
 	}
 
-	static bool StepBlendTowardsTarget(BYTE& blendValue, const BYTE targetValue)
+	bool StepBlendTowardsTarget(BYTE& blendValue, const BYTE targetValue) const
 	{
 		if (blendValue == targetValue)
 		{
 			return false;
 		}
 
-		const BYTE step = static_cast<BYTE>((255 * kTopBarAnimationIntervalMs) / (std::max)(static_cast<int>(kTopBarAnimationDurationMs), 1));
+		const BYTE step = m_animateControls ? static_cast<BYTE>((255 * kTopBarAnimationIntervalMs + kHoverDurationMs - 1) / kHoverDurationMs) : 255;
 		if (blendValue < targetValue)
 		{
 			const int next = (std::min)(static_cast<int>(targetValue), static_cast<int>(blendValue) + static_cast<int>(step));
@@ -2865,15 +2127,6 @@ public:
 		return probe.found;
 	}
 
-	static COLORREF BlendColors(const COLORREF base, const COLORREF accent, const BYTE accentAlpha)
-	{
-		const BYTE baseAlpha = static_cast<BYTE>(255 - accentAlpha);
-		const int r = (GetRValue(base) * baseAlpha + GetRValue(accent) * accentAlpha) / 255;
-		const int g = (GetGValue(base) * baseAlpha + GetGValue(accent) * accentAlpha) / 255;
-		const int b = (GetBValue(base) * baseAlpha + GetBValue(accent) * accentAlpha) / 255;
-		return RGB(r, g, b);
-	}
-
 	static UINT GetWindowDpiValue(HWND hWnd)
 	{
 		HMODULE hUser32 = ::GetModuleHandleW(L"user32.dll");
@@ -2996,11 +2249,6 @@ public:
 		return HTCLIENT;
 	}
 
-	int GetCaptionButtonsReservedWidth(const int dpiX) const
-	{
-		return GetCaptionButtonWidthForDpi(dpiX) * kTitleBarButtonCount;
-	}
-
 	void UpdateWindowFrameStyle() const
 	{
 		if (!m_hWnd || !UseCustomTitleBar())
@@ -3054,46 +2302,6 @@ public:
 		}
 
 		::FreeLibrary(hDwmApi);
-	}
-
-	void UpdateRoundedWindowRegion() const
-	{
-		if (!m_hWnd || !UseCustomTitleBar())
-		{
-			return;
-		}
-
-		if (::IsZoomed(m_hWnd) || ::IsIconic(m_hWnd))
-		{
-			::SetWindowRgn(m_hWnd, nullptr, TRUE);
-			return;
-		}
-
-		RECT rcWindow{};
-		if (!::GetWindowRect(m_hWnd, &rcWindow))
-		{
-			return;
-		}
-
-		const int windowWidth = rcWindow.right - rcWindow.left;
-		const int windowHeight = rcWindow.bottom - rcWindow.top;
-		if (windowWidth <= 0 || windowHeight <= 0)
-		{
-			return;
-		}
-
-		const UINT dpi = GetWindowDpiValue(m_hWnd);
-		const int cornerRadius = (std::max)(MulDiv(12, static_cast<int>(dpi), 96), 8);
-		HRGN hRoundedRegion = ::CreateRoundRectRgn(0, 0, windowWidth + 1, windowHeight + 1, cornerRadius, cornerRadius);
-		if (hRoundedRegion == nullptr)
-		{
-			return;
-		}
-
-		if (!::SetWindowRgn(m_hWnd, hRoundedRegion, TRUE))
-		{
-			::DeleteObject(hRoundedRegion);
-		}
 	}
 
 	static LPCWSTR GetUiStateRegistryPath()
@@ -3264,6 +2472,41 @@ public:
 		}
 	}
 
+	// Only the caption is shortened. Alt+Tab and accessibility keep the full filename.
+	std::wstring FitDocumentTitle(HDC dc, int width) const
+	{
+		if (width <= 0 || (m_documentPath.empty() && m_password.empty()))
+		{
+			return {};
+		}
+		SIZE size{};
+		const auto& name = m_topBarTitleText;
+		const int length = static_cast<int>(name.size());
+		if (::GetTextExtentPoint32W(dc, name.c_str(), length, &size) && size.cx <= width)
+		{
+			return name;
+		}
+
+		const auto dot = name.find_last_of(L'.');
+		if (dot == std::wstring::npos || dot == 0)
+		{
+			return {};
+		}
+		const auto suffix = L"\u2026" + name.substr(dot);
+		int fit = 0;
+		if (!::GetTextExtentPoint32W(dc, suffix.c_str(), static_cast<int>(suffix.size()), &size) ||
+			size.cx >= width || !::GetTextExtentExPointW(dc, name.c_str(), static_cast<int>(dot),
+				width - size.cx, &fit, nullptr, &size) || fit <= 0)
+		{
+			return {};
+		}
+		if (IS_HIGH_SURROGATE(name[fit - 1]))
+		{
+			--fit;
+		}
+		return fit > 0 ? name.substr(0, fit) + suffix : std::wstring{};
+	}
+
 	void RefreshTopMenuLayout()
 	{
 		m_topMenuPopupPositions.clear();
@@ -3301,7 +2544,12 @@ public:
 			int buttonRight = static_cast<int>(rcClient.right);
 			for (int buttonIndex = kTitleBarButtonCount - 1; buttonIndex >= 0; --buttonIndex)
 			{
-				const int buttonLeft = buttonRight - captionButtonWidth;
+				const bool markdown = buttonIndex == kTitleBarButtonMarkdown;
+				if (markdown)
+				{
+					buttonRight -= MulDiv(8, dpiX, 96);
+				}
+				const int buttonLeft = buttonRight - (markdown ? MulDiv(44, dpiX, 96) : captionButtonWidth);
 				m_titleBarButtonRects[static_cast<size_t>(buttonIndex)] = RECT{
 					buttonLeft,
 					0,
@@ -3354,8 +2602,8 @@ public:
 			}
 
 			const bool hasEncryptionItems =
-				::GetMenuState(hSubMenu, ID_STEGANOS_PASSWORD_MANAGER, MF_BYCOMMAND) != static_cast<UINT>(-1) ||
-				::GetMenuState(hSubMenu, ID_STEGANOS_SAFE, MF_BYCOMMAND) != static_cast<UINT>(-1);
+				::GetMenuState(hSubMenu, ID_ENCRYPTION_SCRYPT, MF_BYCOMMAND) != static_cast<UINT>(-1) ||
+				::GetMenuState(hSubMenu, ID_ENCRYPTION_PBKDF2, MF_BYCOMMAND) != static_cast<UINT>(-1);
 
 			std::wstring caption;
 			if (hasEncryptionItems)
@@ -3408,37 +2656,35 @@ public:
 		int menuRight = static_cast<int>(rcClient.right) - rightPadding;
 		if (UseCustomTitleBar())
 		{
-			menuRight -= GetCaptionButtonsReservedWidth(dpiX) + MulDiv(8, dpiX, 96);
+			menuRight = m_titleBarButtonRects[kTitleBarButtonMarkdown].left - rightPadding;
 		}
 		const int gap = MulDiv(8, dpiX, 96);
 		const int iconSize = MulDiv(18, dpiX, 96);
 		const int titleLeft = m_editorBaseMarginPx + iconSize + gap;
-		const int titleLimit = (std::min)(static_cast<int>(rcClient.right / 4),
-			menuRight - titleLeft - overflowWidth - 4 * gap);
-		if (titleLimit > 0 && !m_topBarTitleText.empty())
+		int fullWidth = 0;
+		for (const auto& entry : measuredEntries)
 		{
-			SIZE size{};
-			::GetTextExtentPoint32W(dc, m_topBarTitleText.c_str(), static_cast<int>(m_topBarTitleText.size()), &size);
-			const int titleWidth = (std::min)(titleLimit, static_cast<int>(size.cx) + 1);
-			m_topBarIconRect = { m_editorBaseMarginPx, 0, m_editorBaseMarginPx + iconSize, menuBottom };
-			m_topBarTitleRect = { titleLeft, 0, titleLeft + titleWidth, menuBottom };
-			leftPadding = titleLeft + titleWidth + 4 * gap;
+			fullWidth += entry.width + (fullWidth > 0 ? itemSpacing : 0);
 		}
-		menuRight = (std::max)(menuRight, leftPadding);
+		if (menuRight >= titleLeft + 3 * gap + overflowWidth)
+		{
+			m_topBarIconRect = { m_editorBaseMarginPx, 0, m_editorBaseMarginPx + iconSize, menuBottom };
+			const int titleLimit = (std::min)(MulDiv(152, dpiX, 96), menuRight - titleLeft - fullWidth - 4 * gap);
+			m_displayTitle = FitDocumentTitle(dc, titleLimit);
+			int titleEnd = m_topBarIconRect.right;
+			if (!m_displayTitle.empty())
+			{
+				SIZE size{};
+				::GetTextExtentPoint32W(dc, m_displayTitle.c_str(), static_cast<int>(m_displayTitle.size()), &size);
+				titleEnd = titleLeft + size.cx;
+				m_topBarTitleRect = { titleLeft, 0, titleEnd, menuBottom };
+			}
+			leftPadding = titleEnd + 4 * gap;
+		}
 
 		const int availableWidth = menuRight - leftPadding;
 		if (availableWidth > 0 && !measuredEntries.empty())
 		{
-			int fullWidth = 0;
-			for (size_t i = 0; i < measuredEntries.size(); ++i)
-			{
-				if (i > 0)
-				{
-					fullWidth += itemSpacing;
-				}
-				fullWidth += measuredEntries[i].width;
-			}
-
 			int visibleCount = static_cast<int>(measuredEntries.size());
 			bool useOverflow = false;
 			if (fullWidth > availableWidth)
@@ -3514,7 +2760,6 @@ public:
 		}
 
 		::SelectObject(dc, hOldFont);
-		RefreshToolbarLayout();
 	}
 
 	static std::wstring BuildToolbarCaption(const std::wstring& sourceText)
@@ -3531,15 +2776,6 @@ public:
 			caption.pop_back();
 		}
 		return caption;
-	}
-
-	void RefreshToolbarLayout()
-	{
-		m_toolbarCommandIds.clear();
-		m_toolbarButtonRects.clear();
-		m_toolbarButtonCaptions.clear();
-		m_toolbarHoveredIndex = -1;
-		m_toolbarPressedIndex = -1;
 	}
 
 	bool IsFindPanelControl(const HWND hWndChild) const
@@ -4344,13 +3580,13 @@ public:
 		if (m_hFindPanelFindEdit != nullptr)
 		{
 			const std::wstring cue = GetFindPanelFindCueText();
-			::SendMessageW(m_hFindPanelFindEdit, EM_SETCUEBANNER, 0, reinterpret_cast<LPARAM>(cue.c_str()));
+			::SendMessageW(m_hFindPanelFindEdit, EM_SETCUEBANNER, 0, reinterpret_cast<LPARAM>(m_isDarkThemeApplied ? L"" : cue.c_str()));
 			::SendMessageW(m_hFindPanelFindEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(inputMargin, inputMargin));
 		}
 		if (m_hFindPanelReplaceEdit != nullptr)
 		{
 			const std::wstring cue = GetFindPanelReplaceCueText();
-			::SendMessageW(m_hFindPanelReplaceEdit, EM_SETCUEBANNER, 0, reinterpret_cast<LPARAM>(cue.c_str()));
+			::SendMessageW(m_hFindPanelReplaceEdit, EM_SETCUEBANNER, 0, reinterpret_cast<LPARAM>(m_isDarkThemeApplied ? L"" : cue.c_str()));
 			::SendMessageW(m_hFindPanelReplaceEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(inputMargin, inputMargin));
 		}
 
@@ -4713,9 +3949,9 @@ public:
 
 			const int popupRadius = (std::max)(MulDiv(12, dpiX, 96), 8);
 			HRGN hPopupRegion = ::CreateRoundRectRgn(0, 0, popupWidth + 1, popupHeight + 1, popupRadius, popupRadius);
-			if (hPopupRegion != nullptr)
+			if (hPopupRegion && !::SetWindowRgn(m_hFindPanelOptionsPopup, hPopupRegion, TRUE))
 			{
-				::SetWindowRgn(m_hFindPanelOptionsPopup, hPopupRegion, TRUE);
+				::DeleteObject(hPopupRegion);
 			}
 
 			::SetWindowPos(m_hFindPanelOptionsPopup, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -4815,9 +4051,14 @@ public:
 		const int editWidth = (std::max)(0, editRight - editLeft);
 		const int editHeight = (std::max)(0, editBottom - editTop);
 		::MoveWindow(m_view, editLeft, editTop, editWidth, editHeight, FALSE);
+		if (IsMarkdownVisible())
+		{
+			::MoveWindow(m_preview.handle(), editLeft, editTop, editWidth, editHeight, TRUE);
+			::SendMessageW(m_preview.handle(), EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+				MAKELPARAM(m_editorBaseMarginPx, m_editorBaseMarginPx));
+		}
 		UpdateEditorVerticalScrollbarVisibility();
 		m_view.Invalidate();
-		RefreshToolbarLayout();
 		RefreshTopMenuLayout();
 		InvalidateTopBar();
 	}
@@ -4900,74 +4141,20 @@ public:
 		::SetDCBrushColor(hdc, m_topBarDividerColor);
 		::FillRect(hdc, &surface, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
 
-		const auto drawInputFrame = [&](const RECT& rcFrame)
+		const HWND focus = ::GetFocus();
+		const auto drawInputFrame = [&](const RECT& frame, HWND input)
 		{
-			if (::IsRectEmpty(&rcFrame))
-			{
-				return;
-			}
-
-			HBRUSH hInputBrush = ::CreateSolidBrush(m_findPanelInputBackgroundColor);
-			HPEN hInputPen = ::CreatePen(PS_SOLID, 1, m_findPanelInputBorderColor);
-			HGDIOBJ hOldInputPen = hInputPen ? ::SelectObject(hdc, hInputPen) : nullptr;
-			HGDIOBJ hOldInputBrush = hInputBrush ? ::SelectObject(hdc, hInputBrush) : nullptr;
-			const int inputRadius = (std::max)(MulDiv(8, dpiX, 96), 7);
-			::RoundRect(hdc, rcFrame.left, rcFrame.top, rcFrame.right - 1, rcFrame.bottom - 1, inputRadius, inputRadius);
-			if (hOldInputBrush != nullptr)
-			{
-				::SelectObject(hdc, hOldInputBrush);
-			}
-			if (hOldInputPen != nullptr)
-			{
-				::SelectObject(hdc, hOldInputPen);
-			}
-			if (hInputPen != nullptr)
-			{
-				::DeleteObject(hInputPen);
-			}
-			if (hInputBrush != nullptr)
-			{
-				::DeleteObject(hInputBrush);
-			}
+			const bool focused = focus == input;
+			DialogStyle::RoundBox(hdc, frame, m_findPanelInputBackgroundColor,
+				focused ? m_findPanelAccentColor : m_findPanelInputBorderColor,
+				focused ? MulDiv(2, dpiX, 96) : 1, MulDiv(10, dpiX, 96), m_findPanelBackgroundColor);
 		};
 
-		drawInputFrame(m_findPanelFindEditFrameRect);
+		drawInputFrame(m_findPanelFindEditFrameRect, m_hFindPanelFindEdit);
 		if (m_isReplacePanelVisible)
 		{
-			drawInputFrame(m_findPanelReplaceEditFrameRect);
+			drawInputFrame(m_findPanelReplaceEditFrameRect, m_hFindPanelReplaceEdit);
 		}
-
-		const HWND hFocus = ::GetFocus();
-		const auto drawAccentLine = [&](const RECT& rcFrame)
-		{
-			if (::IsRectEmpty(&rcFrame))
-			{
-				return;
-			}
-
-			RECT rcAccent{
-				rcFrame.left + 1,
-				rcFrame.bottom - 3,
-				rcFrame.right - 1,
-				rcFrame.bottom - 1
-			};
-			HBRUSH hAccentBrush = ::CreateSolidBrush(m_findPanelAccentColor);
-			if (hAccentBrush != nullptr)
-			{
-				::FillRect(hdc, &rcAccent, hAccentBrush);
-				::DeleteObject(hAccentBrush);
-			}
-		};
-
-		if (hFocus == m_hFindPanelFindEdit)
-		{
-			drawAccentLine(m_findPanelFindEditFrameRect);
-		}
-		else if (hFocus == m_hFindPanelReplaceEdit)
-		{
-			drawAccentLine(m_findPanelReplaceEditFrameRect);
-		}
-
 	}
 
 	void DrawFindPanelOptionsPopupBackground(HWND hWndPopup, HDC hdc) const
@@ -4984,29 +4171,9 @@ public:
 			return;
 		}
 
-		HBRUSH hFillBrush = ::CreateSolidBrush(m_findPanelPopupBackgroundColor);
-		HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, m_findPanelPopupBorderColor);
-		HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-		HGDIOBJ hOldBrush = hFillBrush ? ::SelectObject(hdc, hFillBrush) : nullptr;
-		const int radius = (std::max)(MulDiv(12, ::GetDeviceCaps(hdc, LOGPIXELSX), 96), 8);
-		::RoundRect(hdc, rcClient.left, rcClient.top, rcClient.right - 1, rcClient.bottom - 1, radius, radius);
-
-		if (hOldBrush != nullptr)
-		{
-			::SelectObject(hdc, hOldBrush);
-		}
-		if (hOldPen != nullptr)
-		{
-			::SelectObject(hdc, hOldPen);
-		}
-		if (hBorderPen != nullptr)
-		{
-			::DeleteObject(hBorderPen);
-		}
-		if (hFillBrush != nullptr)
-		{
-			::DeleteObject(hFillBrush);
-		}
+		const int dpi = static_cast<int>(GetWindowDpiValue(hWndPopup));
+		DialogStyle::RoundBox(hdc, rcClient, m_findPanelPopupBackgroundColor, m_findPanelPopupBorderColor,
+			1, MulDiv(12, dpi, 96), m_findPanelBackgroundColor);
 	}
 
 	bool DrawFindPanelButton(const DRAWITEMSTRUCT* pDrawItem) const
@@ -5016,6 +4183,7 @@ public:
 			return false;
 		}
 
+		const int dpiX = static_cast<int>(GetWindowDpiValue(m_hWnd));
 		const bool isDisabled = (pDrawItem->itemState & ODS_DISABLED) != 0;
 		const bool isPressed = (pDrawItem->itemState & ODS_SELECTED) != 0;
 		const bool isHot =
@@ -5101,24 +4269,11 @@ public:
 
 			if (pressBlend > 0 || hoverBlend > 0)
 			{
-				COLORREF hoverColor = BlendColors(m_findPanelPopupBackgroundColor, m_findPanelPopupHoverColor, hoverBlend);
-				hoverColor = BlendColors(hoverColor, m_findPanelButtonPressedColor, pressBlend);
-				HBRUSH hHoverBrush = ::CreateSolidBrush(hoverColor);
-				HGDIOBJ hOldBrush = hHoverBrush ? ::SelectObject(hdc, hHoverBrush) : nullptr;
-				HGDIOBJ hOldPen = ::SelectObject(hdc, ::GetStockObject(NULL_PEN));
+				COLORREF hoverColor = DialogStyle::BlendColors(m_findPanelPopupBackgroundColor, m_findPanelPopupHoverColor, hoverBlend);
+				hoverColor = DialogStyle::BlendColors(hoverColor, m_findPanelButtonPressedColor, pressBlend);
 				RECT rcHover = rc;
 				::InflateRect(&rcHover, -1, 0);
-				const int hoverRadius = (std::max)(MulDiv(8, ::GetDeviceCaps(hdc, LOGPIXELSX), 96), 6);
-				::RoundRect(hdc, rcHover.left, rcHover.top, rcHover.right, rcHover.bottom, hoverRadius, hoverRadius);
-				::SelectObject(hdc, hOldPen);
-				if (hOldBrush != nullptr)
-				{
-					::SelectObject(hdc, hOldBrush);
-				}
-				if (hHoverBrush != nullptr)
-				{
-					::DeleteObject(hHoverBrush);
-				}
+				DialogStyle::RoundBox(hdc, rcHover, hoverColor, hoverColor, 0, MulDiv(10, dpiX, 96), m_findPanelPopupBackgroundColor);
 			}
 
 			wchar_t caption[128]{};
@@ -5135,19 +4290,19 @@ public:
 				hOldTextFont = reinterpret_cast<HFONT>(::SelectObject(hdc, textFont));
 			}
 			::SetBkMode(hdc, TRANSPARENT);
-			::SetTextColor(hdc, isDisabled ? BlendColors(m_findPanelButtonTextColor, m_findPanelPopupBackgroundColor, 96) : m_findPanelButtonTextColor);
+			::SetTextColor(hdc, isDisabled ? DialogStyle::BlendColors(m_findPanelButtonTextColor, m_findPanelPopupBackgroundColor, 96) : m_findPanelButtonTextColor);
 
 			RECT rcText = rc;
-			const int checkAreaWidth = MulDiv(32, ::GetDeviceCaps(hdc, LOGPIXELSX), 96);
+			const int checkAreaWidth = MulDiv(32, dpiX, 96);
 			rcText.left += checkAreaWidth;
-			rcText.right -= MulDiv(10, ::GetDeviceCaps(hdc, LOGPIXELSX), 96);
+			rcText.right -= MulDiv(10, dpiX, 96);
 			::DrawTextW(hdc, caption, -1, &rcText, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
 
 			if (IsFindPanelPopupOptionChecked(pDrawItem->CtlID))
 			{
 				RECT rcCheck = rc;
-				rcCheck.left += MulDiv(8, ::GetDeviceCaps(hdc, LOGPIXELSX), 96);
-				rcCheck.right = rcCheck.left + MulDiv(18, ::GetDeviceCaps(hdc, LOGPIXELSX), 96);
+				rcCheck.left += MulDiv(8, dpiX, 96);
+				rcCheck.right = rcCheck.left + MulDiv(18, dpiX, 96);
 				if (iconFont != nullptr)
 				{
 					::SelectObject(hdc, iconFont);
@@ -5171,10 +4326,10 @@ public:
 		{
 			if (pressBlend > 0 || hoverBlend > 0)
 			{
-				backgroundColor = BlendColors(m_findPanelBackgroundColor, m_findPanelButtonHoverColor, hoverBlend);
-				backgroundColor = BlendColors(backgroundColor, m_findPanelButtonPressedColor, pressBlend);
+				backgroundColor = DialogStyle::BlendColors(m_findPanelBackgroundColor, m_findPanelButtonHoverColor, hoverBlend);
+				backgroundColor = DialogStyle::BlendColors(backgroundColor, m_findPanelButtonPressedColor, pressBlend);
 				const BYTE borderBlend = static_cast<BYTE>((std::max)(static_cast<int>(hoverBlend) / 2, static_cast<int>(pressBlend)));
-				borderColor = BlendColors(m_findPanelBackgroundColor, m_findPanelInputBorderColor, borderBlend);
+				borderColor = DialogStyle::BlendColors(m_findPanelBackgroundColor, m_findPanelInputBorderColor, borderBlend);
 				drawRoundedButton = true;
 			}
 		}
@@ -5183,10 +4338,10 @@ public:
 			backgroundColor = m_findPanelInputBackgroundColor;
 			borderColor = m_findPanelInputBorderColor;
 			drawRoundedButton = true;
-			backgroundColor = BlendColors(backgroundColor, m_findPanelButtonHoverColor, hoverBlend);
-			backgroundColor = BlendColors(backgroundColor, m_findPanelButtonPressedColor, pressBlend);
-			borderColor = BlendColors(borderColor, m_findPanelButtonHoverColor, static_cast<BYTE>(hoverBlend / 3));
-			borderColor = BlendColors(borderColor, m_findPanelButtonPressedColor, static_cast<BYTE>(pressBlend / 2));
+			backgroundColor = DialogStyle::BlendColors(backgroundColor, m_findPanelButtonHoverColor, hoverBlend);
+			backgroundColor = DialogStyle::BlendColors(backgroundColor, m_findPanelButtonPressedColor, pressBlend);
+			borderColor = DialogStyle::BlendColors(borderColor, m_findPanelButtonHoverColor, static_cast<BYTE>(hoverBlend / 3));
+			borderColor = DialogStyle::BlendColors(borderColor, m_findPanelButtonPressedColor, static_cast<BYTE>(pressBlend / 2));
 		}
 		if (isDisabled)
 		{
@@ -5198,42 +4353,11 @@ public:
 			}
 		}
 
-		HBRUSH hBaseBrush = ::CreateSolidBrush(m_findPanelBackgroundColor);
-		if (hBaseBrush != nullptr)
-		{
-			::FillRect(hdc, &rc, hBaseBrush);
-			::DeleteObject(hBaseBrush);
-		}
-		HBRUSH hFillBrush = ::CreateSolidBrush(backgroundColor);
+		::SetDCBrushColor(hdc, m_findPanelBackgroundColor);
+		::FillRect(hdc, &rc, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
 		if (drawRoundedButton)
 		{
-			HPEN hBorderPen = ::CreatePen(PS_SOLID, 1, borderColor);
-			HGDIOBJ hOldPen = hBorderPen ? ::SelectObject(hdc, hBorderPen) : nullptr;
-			HGDIOBJ hOldBrush = hFillBrush ? ::SelectObject(hdc, hFillBrush) : nullptr;
-			const int radius = isIconButton
-				? (std::max)(MulDiv(8, ::GetDeviceCaps(hdc, LOGPIXELSX), 96), 6)
-				: (std::max)(MulDiv(8, ::GetDeviceCaps(hdc, LOGPIXELSX), 96), 7);
-			::RoundRect(hdc, rc.left, rc.top, rc.right - 1, rc.bottom - 1, radius, radius);
-			if (hOldBrush != nullptr)
-			{
-				::SelectObject(hdc, hOldBrush);
-			}
-			if (hOldPen != nullptr)
-			{
-				::SelectObject(hdc, hOldPen);
-			}
-			if (hBorderPen != nullptr)
-			{
-				::DeleteObject(hBorderPen);
-			}
-		}
-		else
-		{
-			::FillRect(hdc, &rc, hFillBrush);
-		}
-		if (hFillBrush != nullptr)
-		{
-			::DeleteObject(hFillBrush);
+			DialogStyle::RoundBox(hdc, rc, backgroundColor, borderColor, 1, MulDiv(10, dpiX, 96), m_findPanelBackgroundColor);
 		}
 
 		::SetBkMode(hdc, TRANSPARENT);
@@ -5277,23 +4401,6 @@ public:
 		for (size_t i = 0; i < m_topMenuButtonRects.size(); ++i)
 		{
 			if (::PtInRect(&m_topMenuButtonRects[i], ptClient))
-			{
-				return static_cast<int>(i);
-			}
-		}
-		return -1;
-	}
-
-	int HitTestToolbarButton(const POINT ptClient) const
-	{
-		if (ptClient.y < 0 || ptClient.y >= m_nTopBarHeight)
-		{
-			return -1;
-		}
-
-		for (size_t i = 0; i < m_toolbarButtonRects.size(); ++i)
-		{
-			if (::PtInRect(&m_toolbarButtonRects[i], ptClient))
 			{
 				return static_cast<int>(i);
 			}
@@ -5497,21 +4604,27 @@ public:
 		const std::wstring themePrefix = GetThemeMenuCaption() + L": ";
 		const std::wstring encryptionPrefix = GetEncryptionMenuCaption() + L": ";
 		std::vector<CommandPaletteItem> items{
+			{ ID_VIEW_MARKDOWN, CleanCommandCaption(WSTR(IDS_MARKDOWN_PREVIEW)), L"markdown preview md ctrl+e" },
 			{ ID_FILE_OPEN, filePrefix + GetCommandCaption(ID_FILE_OPEN, IDS_OPEN_DOCUMENT, L"Open"), L"open ln2 ctrl+o" },
 			{ ID_FILE_SAVE, filePrefix + GetCommandCaption(ID_FILE_SAVE, IDS_SAVE_DOCUMENT, L"Save"), L"save ctrl+s" },
-			{ ID_FILE_SAVE_AS, filePrefix + GetCommandCaption(ID_FILE_SAVE_AS, IDS_MENUITEM_SAVEAS, L"Save As"), L"save as" },
+			{ ID_FILE_SAVE_AS, filePrefix + GetCommandCaption(ID_FILE_SAVE_AS, IDS_MENUITEM_SAVEAS, L"Save a Copy"), L"save as copy ctrl+shift+s" },
 			{ ID_EDIT_FIND, editPrefix + GetCommandCaption(ID_EDIT_FIND, IDS_MENUITEM_FIND, L"Find"), L"find search ctrl+f" },
 			{ ID_EDIT_FINDNEXT, editPrefix + GetCommandCaption(ID_EDIT_FINDNEXT, IDS_MENUITEM_FINDNEXT, L"Find Next"), L"find next f3" },
 			{ ID_EDIT_FINDPREVIOUS, editPrefix + GetCommandCaption(ID_EDIT_FINDPREVIOUS, IDS_MENUITEM_FINDPREVIOUS, L"Find Previous"), L"find previous shift+f3" },
 			{ ID_EDIT_REPLACE_PANEL, editPrefix + GetCommandCaption(ID_EDIT_REPLACE_PANEL, IDS_MENUITEM_REPLACE_PANEL, L"Replace"), L"replace ctrl+h" },
 			{ ID_EDIT_SELECT_ALL, editPrefix + GetCommandCaption(ID_EDIT_SELECT_ALL, IDS_MENUITEM_SELECT_ALL, L"Select All"), L"select all ctrl+a" },
-			{ ID_STEGANOS_PASSWORD_MANAGER, encryptionPrefix + GetEncryptionModernCaption(), L"encryption scrypt modern" },
-			{ ID_STEGANOS_SAFE, encryptionPrefix + GetEncryptionCompatibilityCaption(), L"encryption pbkdf2 compatibility" },
+			{ ID_ENCRYPTION_SCRYPT, encryptionPrefix + GetEncryptionModernCaption(), L"encryption scrypt modern" },
+			{ ID_ENCRYPTION_PBKDF2, encryptionPrefix + GetEncryptionCompatibilityCaption(), L"encryption pbkdf2 compatibility" },
 			{ ID_THEME_SYSTEM, themePrefix + GetThemeSystemCaption(), L"theme system" },
 			{ ID_THEME_LIGHT, themePrefix + GetThemeLightCaption(), L"theme light" },
 			{ ID_THEME_DARK, themePrefix + GetThemeDarkCaption(), L"theme dark" },
 			{ ID_APP_ABOUT, CleanCommandCaption(WSTR(ID_APP_ABOUT)), L"about help" }
 		};
+		if (CanFormatMarkdown())
+		{
+			items.push_back({ ID_MARKDOWN_BOLD, editPrefix + L"**Aa**    Ctrl+B", L"markdown bold strong полужирный жирный" });
+			items.push_back({ ID_MARKDOWN_ITALIC, editPrefix + L"*Aa*    Ctrl+I", L"markdown italic emphasis курсив" });
+		}
 		return items;
 	}
 
@@ -5576,29 +4689,14 @@ public:
 		return true;
 	}
 
-	void ExecuteToolbarCommand(const int buttonIndex)
-	{
-		if (buttonIndex < 0 || buttonIndex >= static_cast<int>(m_toolbarCommandIds.size()))
-		{
-			return;
-		}
-
-		m_toolbarPressedIndex = buttonIndex;
-		InvalidateTopBar();
-		const UINT commandId = m_toolbarCommandIds[buttonIndex];
-		if (commandId != 0)
-		{
-			::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(commandId, 0), 0);
-		}
-		m_toolbarPressedIndex = -1;
-		InvalidateTopBar();
-	}
-
 	void ExecuteTitleBarButtonCommand(const int buttonIndex)
 	{
 		UINT systemCommand = 0;
 		switch (buttonIndex)
 		{
+		case kTitleBarButtonMarkdown:
+			::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(ID_VIEW_MARKDOWN, 0), 0);
+			return;
 		case kTitleBarButtonMinimize:
 			systemCommand = SC_MINIMIZE;
 			break;
@@ -5627,7 +4725,7 @@ public:
 			}
 			if (isHovered)
 			{
-				return BlendColors(
+				return DialogStyle::BlendColors(
 					m_titleBarBackgroundColor,
 					RGB(196, 43, 28),
 					static_cast<BYTE>(MulDiv(255, m_titleBarHoverBlend, 255)));
@@ -5637,12 +4735,12 @@ public:
 
 		if (isPressed)
 		{
-			return BlendColors(m_titleBarBackgroundColor, m_topBarTextColor, m_isDarkThemeApplied ? 48 : 30);
+			return DialogStyle::BlendColors(m_titleBarBackgroundColor, m_topBarTextColor, m_isDarkThemeApplied ? 48 : 30);
 		}
 		if (isHovered)
 		{
 			const BYTE hoverBlend = static_cast<BYTE>(MulDiv(m_isDarkThemeApplied ? 28 : 18, m_titleBarHoverBlend, 255));
-			return BlendColors(m_titleBarBackgroundColor, m_topBarTextColor, hoverBlend);
+			return DialogStyle::BlendColors(m_titleBarBackgroundColor, m_topBarTextColor, hoverBlend);
 		}
 		return m_titleBarBackgroundColor;
 	}
@@ -5711,40 +4809,35 @@ public:
 		HFONT hOldBaseFont = reinterpret_cast<HFONT>(::SelectObject(hdc, GetUiFontHandle()));
 		::SetBkMode(hdc, TRANSPARENT);
 
-		if (UseCustomTitleBar() && !::IsRectEmpty(&m_topBarTitleRect))
+		const int dpiX = static_cast<int>(GetWindowDpiValue(m_hWnd));
+		if (UseCustomTitleBar() && !::IsRectEmpty(&m_topBarIconRect))
 		{
-			const int dpiX = static_cast<int>(GetWindowDpiValue(m_hWnd));
 			const int gap = MulDiv(8, dpiX, 96);
 			const auto oldFont = ::SelectObject(hdc, GetToolbarIconFontHandle());
 			::SetTextColor(hdc, m_findPanelAccentColor);
 			::DrawTextW(hdc, m_password.empty() || (m_passwordChanged && m_text.empty()) ? L"\uE785" : L"\uE72E",
 				1, &m_topBarIconRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 			::SelectObject(hdc, oldFont);
+			const int titleEnd = ::IsRectEmpty(&m_topBarTitleRect) ? m_topBarIconRect.right : m_topBarTitleRect.right;
 			if (m_titleModified)
 			{
 				const int radius = MulDiv(3, dpiX, 96);
-				const int x = m_topBarTitleRect.right + gap;
-				const int y = m_topBarTitleRect.bottom / 2;
-				CBrush dot;
-				dot.CreateSolidBrush(m_findPanelAccentColor);
-				const auto brush = ::SelectObject(hdc, dot);
-				const auto pen = ::SelectObject(hdc, ::GetStockObject(NULL_PEN));
-				::Ellipse(hdc, x - radius, y - radius, x + radius, y + radius);
-				::SelectObject(hdc, pen);
-				::SelectObject(hdc, brush);
+				const int x = titleEnd + gap;
+				const int y = m_topBarIconRect.bottom / 2;
+				const RECT dot{ x - radius, y - radius, x + radius, y + radius };
+				DialogStyle::RoundBox(hdc, dot, m_findPanelAccentColor, m_findPanelAccentColor, 0,
+					2 * radius, m_titleBarBackgroundColor);
 			}
-			const int divider = m_topBarTitleRect.right + 3 * gap;
+			const int divider = titleEnd + 3 * gap;
 			RECT separator{ divider, m_nTopBarHeight / 3, divider + 1, m_nTopBarHeight * 2 / 3 };
 			::SetDCBrushColor(hdc, m_topBarDividerColor);
 			::FillRect(hdc, &separator, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
-			RECT rcTitleText = m_topBarTitleRect;
-			::SetTextColor(hdc, m_topBarTextColor);
-			::DrawTextW(
-				hdc,
-				m_topBarTitleText.c_str(),
-				-1,
-				&rcTitleText,
-				DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS | DT_NOPREFIX);
+			if (!::IsRectEmpty(&m_topBarTitleRect))
+			{
+				::SetTextColor(hdc, m_statusBarTextColor);
+				::DrawTextW(hdc, m_displayTitle.c_str(), -1, &m_topBarTitleRect,
+					DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+			}
 		}
 
 		if (UseCustomTitleBar())
@@ -5758,6 +4851,18 @@ public:
 				}
 
 				const COLORREF fillColor = GetTitleBarButtonFillColor(buttonIndex);
+				if (buttonIndex == kTitleBarButtonMarkdown)
+				{
+					const bool active = IsMarkdownVisible();
+					RECT button = rcButton;
+					::InflateRect(&button, 0, -MulDiv(8, dpiX, 96));
+					const COLORREF background = active ? DialogStyle::BlendColors(fillColor, m_findPanelAccentColor, 36) : fillColor;
+					const COLORREF stroke = active ? m_findPanelAccentColor : m_findPanelInputBorderColor;
+					DialogStyle::RoundBox(hdc, button, background, stroke, 1, MulDiv(10, dpiX, 96), m_titleBarBackgroundColor);
+					::SetTextColor(hdc, active ? m_findPanelAccentColor : m_topBarTextColor);
+					::DrawTextW(hdc, L"MD", 2, &button, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_NOPREFIX);
+					continue;
+				}
 				if (fillColor != m_titleBarBackgroundColor)
 				{
 					CBrush buttonBrush;
@@ -5772,35 +4877,15 @@ public:
 		for (size_t i = 0; i < m_topMenuButtonRects.size(); ++i)
 		{
 			RECT rcButton = m_topMenuButtonRects[i];
-			const std::wstring caption = (i < m_topMenuCaptions.size()) ? m_topMenuCaptions[i] : L"";
-			RECT rcHighlight = rcButton;
-			::InflateRect(&rcHighlight, -MulDiv(4, GetDeviceCaps(hdc, LOGPIXELSX), 96), -MulDiv(4, GetDeviceCaps(hdc, LOGPIXELSX), 96));
-			const int radius = (std::max)(MulDiv(6, GetDeviceCaps(hdc, LOGPIXELSX), 96), 4);
-
-			if (static_cast<int>(i) == m_topMenuPressedIndex)
+			const auto& caption = m_topMenuCaptions[i];
+			const bool pressed = static_cast<int>(i) == m_topMenuPressedIndex;
+			if (pressed || static_cast<int>(i) == m_topMenuHoveredIndex)
 			{
-				CBrush pressedBrush;
-				pressedBrush.CreateSolidBrush(m_topBarPressedColor);
-				CPen pressedPen;
-				pressedPen.CreatePen(PS_SOLID, 1, BlendColors(m_topBarPressedColor, m_topBarDividerColor, 72));
-				const HGDIOBJ oldBrush = ::SelectObject(hdc, pressedBrush);
-				const HGDIOBJ oldPen = ::SelectObject(hdc, pressedPen);
-				::RoundRect(hdc, rcHighlight.left, rcHighlight.top, rcHighlight.right, rcHighlight.bottom, radius, radius);
-				::SelectObject(hdc, oldPen);
-				::SelectObject(hdc, oldBrush);
-			}
-			else if (static_cast<int>(i) == m_topMenuHoveredIndex)
-			{
-				const COLORREF hoverFill = BlendColors(m_topBarBackgroundColor, m_topBarHoverColor, m_topMenuHoverBlend);
-				CBrush hoverBrush;
-				hoverBrush.CreateSolidBrush(hoverFill);
-				CPen hoverPen;
-				hoverPen.CreatePen(PS_SOLID, 1, BlendColors(hoverFill, m_topBarDividerColor, 64));
-				const HGDIOBJ oldBrush = ::SelectObject(hdc, hoverBrush);
-				const HGDIOBJ oldPen = ::SelectObject(hdc, hoverPen);
-				::RoundRect(hdc, rcHighlight.left, rcHighlight.top, rcHighlight.right, rcHighlight.bottom, radius, radius);
-				::SelectObject(hdc, oldPen);
-				::SelectObject(hdc, oldBrush);
+				RECT highlight = rcButton;
+				::InflateRect(&highlight, 0, -MulDiv(8, dpiX, 96));
+				const COLORREF fill = pressed ? m_topBarPressedColor :
+					DialogStyle::BlendColors(m_topBarBackgroundColor, m_topBarHoverColor, m_topMenuHoverBlend);
+				DialogStyle::RoundBox(hdc, highlight, fill, fill, 0, MulDiv(10, dpiX, 96), m_topBarBackgroundColor);
 			}
 
 			::SetTextColor(hdc, m_topBarTextColor);
@@ -5810,35 +4895,6 @@ public:
 				static_cast<int>(caption.size()),
 				&rcButton,
 				DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_HIDEPREFIX | DT_END_ELLIPSIS);
-		}
-
-		HFONT hOldToolbarFont = nullptr;
-		if (!m_toolbarButtonRects.empty())
-		{
-			hOldToolbarFont = reinterpret_cast<HFONT>(::SelectObject(hdc, GetUiFontHandle()));
-		}
-		for (size_t i = 0; i < m_toolbarButtonRects.size(); ++i)
-		{
-			RECT rcButton = m_toolbarButtonRects[i];
-			const std::wstring caption = (i < m_toolbarButtonCaptions.size()) ? m_toolbarButtonCaptions[i] : L"";
-			if (static_cast<int>(i) == m_toolbarPressedIndex)
-			{
-				CBrush pressedBrush;
-				pressedBrush.CreateSolidBrush(m_toolbarPressedColor);
-				::FillRect(hdc, &rcButton, pressedBrush);
-			}
-			else if (static_cast<int>(i) == m_toolbarHoveredIndex)
-			{
-				CBrush hoverBrush;
-				hoverBrush.CreateSolidBrush(m_toolbarHoverColor);
-				::FillRect(hdc, &rcButton, hoverBrush);
-			}
-			::SetTextColor(hdc, m_topBarTextColor);
-			::DrawTextW(hdc, caption.c_str(), static_cast<int>(caption.size()), &rcButton, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_HIDEPREFIX);
-		}
-		if (hOldToolbarFont != nullptr)
-		{
-			::SelectObject(hdc, hOldToolbarFont);
 		}
 
 		// Visual separator under menu/top bar.
@@ -5900,11 +4956,9 @@ public:
 				DrawTopBar(hdc);
 			}
 		}
-		const int dpi = static_cast<int>(GetWindowDpiValue(m_hWnd));
-		const RECT headerInset{ 0, m_nTopBarHeight, rcClient.right,
-			m_nTopBarHeight + GetFindPanelAreaHeightForDpi(dpi) + m_editorBaseMarginPx };
+		const RECT editorBackground{ 0, m_nTopBarHeight, rcClient.right, rcClient.bottom };
 		RECT paintInset{};
-		if (m_viewBackgroundBrush.m_hBrush && ::IntersectRect(&paintInset, &headerInset, &ps.rcPaint))
+		if (m_viewBackgroundBrush.m_hBrush && ::IntersectRect(&paintInset, &editorBackground, &ps.rcPaint))
 		{
 			::FillRect(hdc, &paintInset, m_viewBackgroundBrush.m_hBrush);
 		}
@@ -5927,14 +4981,11 @@ public:
 		};
 		const int hoveredTitleButtonIndex = HitTestTitleBarButton(pt);
 		const int hoveredMenuIndex = HitTestTopMenuButton(pt);
-		const int hoveredToolbarIndex = HitTestToolbarButton(pt);
 		if (hoveredTitleButtonIndex != m_titleBarHoveredButtonIndex ||
-			hoveredMenuIndex != m_topMenuHoveredIndex ||
-			hoveredToolbarIndex != m_toolbarHoveredIndex)
+			hoveredMenuIndex != m_topMenuHoveredIndex)
 		{
 			m_titleBarHoveredButtonIndex = hoveredTitleButtonIndex;
 			m_topMenuHoveredIndex = hoveredMenuIndex;
-			m_toolbarHoveredIndex = hoveredToolbarIndex;
 			EnsureTopBarAnimationTimer();
 			InvalidateTopBar();
 		}
@@ -5956,11 +5007,10 @@ public:
 			return 0;
 		}
 
-		if (m_titleBarHoveredButtonIndex != -1 || m_topMenuHoveredIndex != -1 || m_toolbarHoveredIndex != -1)
+		if (m_titleBarHoveredButtonIndex != -1 || m_topMenuHoveredIndex != -1)
 		{
 			m_titleBarHoveredButtonIndex = -1;
 			m_topMenuHoveredIndex = -1;
-			m_toolbarHoveredIndex = -1;
 			EnsureTopBarAnimationTimer();
 			InvalidateTopBar();
 		}
@@ -6075,13 +5125,6 @@ public:
 				ExecuteTitleBarButtonCommand(releasedButtonIndex);
 				return 0;
 			}
-		}
-
-		const int toolbarIndex = HitTestToolbarButton(pt);
-		if (toolbarIndex >= 0)
-		{
-			ExecuteToolbarCommand(toolbarIndex);
-			return 0;
 		}
 
 		bHandled = FALSE;
@@ -6334,6 +5377,7 @@ public:
 
 	LRESULT OnViewFontSize(WORD, WORD wID, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
+		ClosePreview();
 		// get selected font size and check the correct menuitem
 		int nOldFontSize = m_nFontSize;
 
@@ -6354,34 +5398,8 @@ public:
 		}
 		CheckFontSize();
 
-		CClientDC dc(*this);
-		m_fontEdit.DeleteObject();
-		m_fontEdit.CreateFont(
-			-MulDiv(m_nFontSize, GetDeviceCaps(dc, LOGPIXELSY), 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			DEFAULT_QUALITY,
-			DEFAULT_PITCH,
-			utf8_to_wstring(m_strFontName).c_str());
-
-		ATLASSERT(m_fontEdit);
-		m_view.SetFont(m_fontEdit);
-
-		// set left and right margins
-		auto dpi = GetDeviceCaps(dc, LOGPIXELSY);
-		const int margin = MulDiv(20, dpi, 96);
-		m_editorBaseMarginPx = margin;
-		m_view.SetMargins(margin, margin);
+		RebuildEditorFont(static_cast<int>(GetWindowDpiValue(m_hWnd)));
 		UpdateEditorVerticalScrollbarVisibility();
-
 		UpdateStatusBar(false);
 
 		if (m_nFontSize != nOldFontSize)
@@ -6468,34 +5486,8 @@ public:
 		}
 		CheckFontTypeFace();
 
-		CClientDC dc(*this);
-		m_fontEdit.DeleteObject();
-		m_fontEdit.CreateFont(
-			-MulDiv(m_nFontSize, GetDeviceCaps(dc, LOGPIXELSY), 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			DEFAULT_QUALITY,
-			DEFAULT_PITCH,
-			utf8_to_wstring(m_strFontName).c_str());
-
-		ATLASSERT(m_fontEdit);
-		m_view.SetFont(m_fontEdit);
-
-		// set left and right margins
-		auto dpi = GetDeviceCaps(dc, LOGPIXELSY);
-		const int margin = MulDiv(20, dpi, 96);
-		m_editorBaseMarginPx = margin;
-		m_view.SetMargins(margin, margin);
+		RebuildEditorFont(static_cast<int>(GetWindowDpiValue(m_hWnd)));
 		UpdateEditorVerticalScrollbarVisibility();
-		
 		UpdateStatusBar(false);
 
 		if (strOldFontName != m_strFontName)
@@ -6514,16 +5506,6 @@ public:
 		{
 			menu.CheckMenuItem(langid.first, MF_UNCHECKED);
 		}
-		/*menu.CheckMenuItem(LANG_ENGLISH, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_GERMAN, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_FRENCH, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_SPANISH, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_PORTUGUESE, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_ITALIAN, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_DUTCH, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_POLISH, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_RUSSIAN, MF_UNCHECKED);
-		menu.CheckMenuItem(LANG_SWEDISH, MF_UNCHECKED);*/
 		menu.CheckMenuItem(wID, MF_CHECKED);
 	}
 
@@ -6564,7 +5546,6 @@ public:
 
 		// set checkmark to selected language
 		CheckLanguage(wID);
-		RefreshToolbarLayout();
 		RefreshTopMenuLayout();
 		InvalidateTopBar();
 
@@ -6598,7 +5579,6 @@ public:
 
 		UpdateThemeMenuChecks();
 		ApplyTheme();
-		RefreshToolbarLayout();
 		RefreshTopMenuLayout();
 		InvalidateTopBar();
 		return 0;
@@ -6606,6 +5586,7 @@ public:
 
 	LRESULT OnSettingChange(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
 	{
+		::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &m_animateControls, 0);
 		bHandled = FALSE;
 		if (ParseThemeMode(m_nThemeMode) == ThemeMode::System)
 		{
@@ -6911,67 +5892,30 @@ public:
 		}
 	}
 
-		LRESULT OnDropFiles(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+	LRESULT OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
+	{
+		const auto drop = reinterpret_cast<HDROP>(wParam);
+		const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+		std::vector<std::wstring> paths;
+		for (UINT i = 0; i < count; ++i)
 		{
-			HDROP hDrop = reinterpret_cast<HDROP>(wParam);
-			const UINT uFileCount = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
-			if (uFileCount == 1)
-			{
-				const UINT length = DragQueryFileW(hDrop, 0, nullptr, 0);
-				std::wstring path(length + 1, L'\0');
-				path.resize(DragQueryFileW(hDrop, 0, path.data(), length + 1));
-				if (LockNote::Core::FileDocumentService::HasModernDocumentExtension(path))
-				{
-					DragFinish(hDrop);
-					if (!OpenDocumentWindow(path))
-					{
-						Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
-					}
-					return 0;
-				}
-			}
-			const int nResult = Utils::MessageBox(*this, WSTR(IDS_ASK_CONVERT_FILES), MB_YESNO | MB_ICONQUESTION);
-			if (nResult == IDYES)
-			{
-				int nConverted = 0;
-				std::string encryptPassword;
-				for (UINT uIndex = 0; uIndex < uFileCount; ++uIndex)
-				{
-					const UINT uLength = DragQueryFileW(hDrop, uIndex, nullptr, 0);
-					std::wstring fileBuffer(static_cast<size_t>(uLength) + 1, L'\0');
-					DragQueryFileW(hDrop, uIndex, fileBuffer.data(), uLength + 1);
-					const std::string filename = wstring_to_utf8(fileBuffer.data());
-
-					if (HasExtension(filename, ".txt"))
-					{
-						std::string newfilename = filename.substr(0, filename.size() - 4);
-						newfilename += ".exe";
-						std::string text;
-						std::string password;
-						if (LoadTextFromFile(filename, text, password) && SaveTextToFile(newfilename, text, encryptPassword))
-						{
-							++nConverted;
-						}
-					}
-					else
-					{
-						std::array<char, 512> message{};
-						sprintf_s(message.data(), message.size(), STR(IDS_CANT_CONVERT).c_str(), filename.c_str());
-						Utils::MessageBox(*this, utf8_to_wstring(message.data()), MB_OK | MB_ICONERROR);
-					}
-				}
-
-				if (nConverted)
-				{
-					std::array<char, 256> message{};
-					sprintf_s(message.data(), message.size(), STR(IDS_CONVERT_DONE).c_str(), nConverted);
-					Utils::MessageBox(*this, utf8_to_wstring(message.data()), MB_OK | MB_ICONINFORMATION);
-				}
-			}
-
-			DragFinish(hDrop);
-			return 0;
+			const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+			std::wstring path(length + 1, L'\0');
+			path.resize(DragQueryFileW(drop, i, path.data(), length + 1));
+			paths.push_back(std::move(path));
 		}
+		DragFinish(drop);
+		if (paths.size() == 1 && LockNote::Core::FileDocumentService::HasModernDocumentExtension(paths.front()))
+		{
+			if (!OpenDocumentWindow(paths.front()))
+				Utils::MessageBox(*this, WSTR(IDS_OPEN_FAILED), MB_OK | MB_ICONERROR);
+		}
+		else
+		{
+			ImportTextFiles(*this, paths, m_isDarkThemeApplied);
+		}
+		return 0;
+	}
 
 	bool OpenDocumentWindow(const std::wstring& path)
 	{
@@ -7070,7 +6014,7 @@ public:
 	LRESULT OnFileSaveAs(WORD, WORD, HWND, BOOL&)
 	{
 		CFileDialog dlg(FALSE, L"ln2", nullptr, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR,
-			L"LockNote (*.ln2)\0*.ln2\0LockNote (*.exe)\0*.exe\0UTF-8 (*.txt)\0*.txt\0", *this);
+			L"LockNote (*.ln2)\0*.ln2\0LockNote (*.exe)\0*.exe\0UTF-8 (*.txt)\0*.txt\0Markdown (*.md)\0*.md\0", *this);
 		if (dlg.DoModal() != IDOK)
 		{
 			return 0;
@@ -7079,7 +6023,7 @@ public:
 		const std::string name = wstring_to_utf8(path);
 		const auto text = GetText();
 		const bool modern = LockNote::Core::FileDocumentService::HasModernDocumentExtension(path);
-		const bool plaintext = HasExtension(name, ".txt");
+		const bool plaintext = Utils::IsPlainTextPath(name);
 		const bool executable = HasExtension(name, ".exe");
 		if ((!modern && !plaintext && !executable) || _wcsicmp(path.c_str(), m_modulePath.c_str()) == 0 ||
 			(!m_documentPath.empty() && _wcsicmp(path.c_str(), m_documentPath.c_str()) == 0))
@@ -7148,143 +6092,57 @@ public:
 		return 0;
 	}
 
+	static void SetScaledFont(CFont& font, const wchar_t* face, int points, int dpi)
+	{
+		LOGFONTW lf{};
+		lf.lfHeight = -MulDiv(points, dpi, 72);
+		lf.lfWeight = FW_NORMAL;
+		lf.lfCharSet = DEFAULT_CHARSET;
+		lf.lfQuality = CLEARTYPE_QUALITY;
+		wcsncpy_s(lf.lfFaceName, face, _TRUNCATE);
+		CFont next;
+		if (next.CreateFontIndirectW(&lf))
+		{
+			if (font.m_hFont)
+				font.DeleteObject();
+			font.Attach(next.Detach());
+		}
+	}
+
+	void RebuildEditorFont(int dpi)
+	{
+		// Prefer a known monospace face to a system substitution on another computer.
+		const auto face = utf8_to_wstring(m_strFontName);
+		SetScaledFont(m_fontEdit, IsFontFaceAvailable(face.c_str()) ? face.c_str() : L"Consolas", m_nFontSize, dpi);
+		if (m_view.m_hWnd && m_fontEdit.m_hFont)
+		{
+			m_view.SetFont(m_fontEdit);
+			m_editorBaseMarginPx = MulDiv(20, dpi, 96);
+			m_view.SetMargins(m_editorBaseMarginPx, m_editorBaseMarginPx);
+		}
+	}
+
 	void RebuildScaledUiForDpi(const int dpi)
 	{
 		const int safeDpi = (std::max)(dpi, 96);
 		m_nTopTitleBarHeight = MulDiv(44, safeDpi, 96);
 		m_nTopMenuHeight = m_nTopTitleBarHeight;
-		m_nToolbarHeight = 0;
 		m_nTopBarHeight = m_nTopTitleBarHeight;
 
 		const wchar_t* uiFontFace = IsFontFaceAvailable(L"Segoe UI Variable Text") ? L"Segoe UI Variable Text" : L"Segoe UI";
-		if (m_fontUi.m_hFont)
-		{
-			m_fontUi.DeleteObject();
-		}
-		m_fontUi.CreateFont(
-			-MulDiv(9, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			CLEARTYPE_QUALITY,
-			DEFAULT_PITCH,
-			uiFontFace);
-		if (m_fontToolbarIcons.m_hFont)
-		{
-			m_fontToolbarIcons.DeleteObject();
-		}
-		m_fontToolbarIcons.CreateFont(
-			-MulDiv(11, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			CLEARTYPE_QUALITY,
-			DEFAULT_PITCH,
-			L"Segoe MDL2 Assets");
-		if (m_fontTitleBarIcons.m_hFont)
-		{
-			m_fontTitleBarIcons.DeleteObject();
-		}
-		m_fontTitleBarIcons.CreateFont(
-			-MulDiv(8, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			CLEARTYPE_QUALITY,
-			DEFAULT_PITCH,
-			L"Segoe MDL2 Assets");
-		if (m_fontFindPanelText.m_hFont)
-		{
-			m_fontFindPanelText.DeleteObject();
-		}
-		m_fontFindPanelText.CreateFont(
-			-MulDiv(11, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			CLEARTYPE_QUALITY,
-			DEFAULT_PITCH,
-			uiFontFace);
-		if (m_fontFindPanelIcons.m_hFont)
-		{
-			m_fontFindPanelIcons.DeleteObject();
-		}
-		m_fontFindPanelIcons.CreateFont(
-			-MulDiv(12, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			CLEARTYPE_QUALITY,
-			DEFAULT_PITCH,
-			L"Segoe MDL2 Assets");
-		if (m_fontEdit.m_hFont)
-		{
-			m_fontEdit.DeleteObject();
-		}
-		m_fontEdit.CreateFont(
-			-MulDiv(m_nFontSize, safeDpi, 72),
-			0,
-			0,
-			0,
-			FW_NORMAL,
-			FALSE,
-			FALSE,
-			FALSE,
-			DEFAULT_CHARSET,
-			OUT_DEFAULT_PRECIS,
-			CLIP_DEFAULT_PRECIS,
-			DEFAULT_QUALITY,
-			DEFAULT_PITCH,
-			utf8_to_wstring(m_strFontName).c_str());
+		const wchar_t* iconFace = IsFontFaceAvailable(L"Segoe Fluent Icons") ? L"Segoe Fluent Icons" : L"Segoe MDL2 Assets";
+		SetScaledFont(m_fontUi, uiFontFace, 9, safeDpi);
+		SetScaledFont(m_fontToolbarIcons, iconFace, 11, safeDpi);
+		SetScaledFont(m_fontTitleBarIcons, iconFace, 8, safeDpi);
+		SetScaledFont(m_fontFindPanelText, uiFontFace, 11, safeDpi);
+		SetScaledFont(m_fontFindPanelIcons, iconFace, 12, safeDpi);
+		RebuildEditorFont(safeDpi);
 
 		if (m_hWndStatusBar != nullptr && m_fontUi.m_hFont != nullptr)
 		{
 			::SendMessageW(m_hWndStatusBar, WM_SETFONT, reinterpret_cast<WPARAM>(static_cast<HFONT>(m_fontUi)), TRUE);
 			::SendMessageW(m_hWndStatusBar, SB_SETMINHEIGHT, static_cast<WPARAM>(MulDiv(28, safeDpi, 96)), 0);
 		}
-		if (m_view.m_hWnd != nullptr && m_fontEdit.m_hFont != nullptr)
-		{
-			m_view.SetFont(m_fontEdit);
-		}
-
-		const int margin = MulDiv(20, safeDpi, 96);
-		m_editorBaseMarginPx = margin;
-		m_view.SetMargins(margin, margin);
 
 		ApplyFindPanelFontsAndTexts();
 		UpdateFindPanelButtonsEnabledState();
@@ -7352,7 +6210,6 @@ public:
 		ApplyTheme();
 		UpdateWindowFrameStyle();
 		UpdateCustomChromeFrame();
-		RefreshToolbarLayout();
 		RefreshTopMenuLayout();
 		LayoutMainControls();
 		UpdateStatusBar();
@@ -7371,13 +6228,9 @@ public:
 
 	LRESULT OnDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
 	{
+		m_preview.close();
 		StopTopBarAnimationTimer();
 		StopFindPanelAnimationTimer();
-		if (m_pCurrentFindReplaceDialog != nullptr && ::IsWindow(m_pCurrentFindReplaceDialog->m_hWnd))
-		{
-			DetachFindDialogSubclass(m_pCurrentFindReplaceDialog->m_hWnd);
-		}
-		DetachChromeResizeSubclassesForFindPanelControls();
 		DetachChromeResizeSubclass(m_view.m_hWnd);
 		DetachChromeResizeSubclass(m_hWndStatusBar);
 		CaptureCurrentWindowSizeIfRestored();
@@ -7436,9 +6289,10 @@ public:
 		LRESULT OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 		{
 			m_dwSearchFlags = FR_DOWN;
-			m_pCurrentFindReplaceDialog = nullptr;
-			m_findDialogOriginalProc = nullptr;
 
+			// Give even the initial WM_CTLCOLOR messages the selected palette.
+			UpdateWindowFrameStyle();
+			InitializeThemeColors();
 			DragAcceptFiles(TRUE);
 
 			m_hWndStatusBar = ::CreateWindowExW(
@@ -7460,17 +6314,17 @@ public:
 				ApplyStatusBarTheme();
 				AttachChromeResizeSubclass(m_hWndStatusBar);
 			}
-			m_hMainMenu = ::LoadMenuW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDR_MAINFRAME));
-			if (m_hMainMenu != nullptr)
+			m_hMainMenu = ::GetMenu(m_hWnd);
+			if (m_hMainMenu)
 			{
-				::SetMenu(m_hWnd, m_hMainMenu);
+				::SetMenu(m_hWnd, nullptr);
 			}
 			else
 			{
-				m_hMainMenu = ::GetMenu(m_hWnd);
+				m_hMainMenu = ::LoadMenuW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDR_MAINFRAME));
 			}
 
-			m_hWndClient = m_view.Create(m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | ES_AUTOVSCROLL | ES_MULTILINE | ES_NOHIDESEL, 0);
+			m_hWndClient = m_view.Create(m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | ES_AUTOVSCROLL | ES_MULTILINE | ES_NOHIDESEL, 0, IDC_NOTE_EDITOR);
 			AttachChromeResizeSubclass(m_view.m_hWnd);
 			m_view.SetLimitText(static_cast<UINT>(LockNote::Core::CryptoService::MaxSupportedPlaintextBytes()));
 			m_isWordWrapEnabled = ((::GetWindowLongPtrW(m_view, GWL_STYLE) & WS_HSCROLL) == 0);
@@ -7523,15 +6377,7 @@ public:
 			ApplyPreferredUiLanguage(static_cast<WORD>(m_nLanguage));
 			UpdateControlItemTexts();
 			CheckLanguage(static_cast<WORD>(m_nLanguage));
-			ApplyTheme();
-			RefreshToolbarLayout();
-			RefreshTopMenuLayout();
-			if (::GetMenu(m_hWnd) != nullptr)
-			{
-				::SetMenu(m_hWnd, nullptr);
-			}
-
-			UpdateWindowFrameStyle();
+			ApplyThemeToWindows();
 			UpdateCustomChromeFrame();
 			SetWindowPos(NULL, 0, 0, m_nWindowSizeX, m_nWindowSizeY, SWP_NOZORDER | SWP_NOMOVE | SWP_FRAMECHANGED);
 			CenterWindow();
@@ -7541,7 +6387,6 @@ public:
 
 			m_view.SetSel(0, 0);
 
-			RefreshToolbarLayout();
 			RefreshTopMenuLayout();
 			InvalidateTopBar();
 
@@ -7585,11 +6430,12 @@ public:
 		ConfigureThemeMenu();
 		ConfigureEditSearchPlaceholders();
 		UpdateThemeMenuChecks();
-		ConfigureEncryptionMenu();
+		ChangeMenuText(4, GetEncryptionMenuCaption());
+		ChangeMenuItemText(ID_ENCRYPTION_SCRYPT, GetEncryptionModernCaption());
+		ChangeMenuItemText(ID_ENCRYPTION_PBKDF2, GetEncryptionCompatibilityCaption());
 		UpdateEncryptionMenuChecks();
 		ApplyFindPanelFontsAndTexts();
 		UpdateFindPanelButtonsEnabledState();
-		RefreshToolbarLayout();
 		RefreshTopMenuLayout();
 	}
 
@@ -7658,83 +6504,31 @@ public:
 			return;
 		}
 
-		const UINT themeSystemState = ::GetMenuState(hViewMenu, ID_THEME_SYSTEM, MF_BYCOMMAND);
-		if (themeSystemState == static_cast<UINT>(-1))
+		::RemoveMenu(hViewMenu, ID_VIEW_MARKDOWN, MF_BYCOMMAND);
+		::AppendMenuW(hViewMenu, MF_STRING | (IsMarkdownVisible() ? MF_CHECKED : MF_UNCHECKED),
+			ID_VIEW_MARKDOWN, WSTR(IDS_MARKDOWN_PREVIEW).c_str());
+
+		for (int pos = ::GetMenuItemCount(hViewMenu) - 1; pos >= 0; --pos)
 		{
-			HMENU hThemeMenu = ::CreatePopupMenu();
-			if (hThemeMenu == nullptr)
-			{
-				return;
-			}
-
-			const std::wstring systemCaption = GetThemeSystemCaption();
-			const std::wstring lightCaption = GetThemeLightCaption();
-			const std::wstring darkCaption = GetThemeDarkCaption();
-			const std::wstring themeCaption = GetThemeMenuCaption();
-			::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_SYSTEM, systemCaption.c_str());
-			::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_LIGHT, lightCaption.c_str());
-			::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_DARK, darkCaption.c_str());
-			::AppendMenuW(hViewMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hThemeMenu), themeCaption.c_str());
+			HMENU child = ::GetSubMenu(hViewMenu, pos);
+			if (child && ::GetMenuItemID(child, 0) == ID_THEME_SYSTEM)
+				::DeleteMenu(hViewMenu, pos, MF_BYPOSITION);
 		}
-	}
 
-	void ConfigureEncryptionMenu()
-	{
-		HMENU hMenu = GetMainMenuHandle();
-		if (hMenu == nullptr)
+		HMENU hThemeMenu = ::CreatePopupMenu();
+		if (hThemeMenu == nullptr)
 		{
 			return;
 		}
 
-		const std::array<UINT, 4> menuItemsToRemove{
-			ID_STEGANOS_PRIVACYSUITE,
-			ID_STEGANOS_ONLINESHIELD,
-			ID_STEGANOS_LATESTOFFERS,
-			ID_STEGANOS_CHECKFORLOCKNOTEUPDATES
-		};
-		for (const UINT id : menuItemsToRemove)
-		{
-			RemoveMenu(hMenu, id, MF_BYCOMMAND);
-		}
-
-		for (int topIndex = 0; topIndex < GetMenuItemCount(hMenu); ++topIndex)
-		{
-			HMENU hSubMenu = GetSubMenu(hMenu, topIndex);
-			if (hSubMenu == nullptr)
-			{
-				continue;
-			}
-
-			const bool hasEncryptionItems =
-				GetMenuState(hSubMenu, ID_STEGANOS_PASSWORD_MANAGER, MF_BYCOMMAND) != static_cast<UINT>(-1) ||
-				GetMenuState(hSubMenu, ID_STEGANOS_SAFE, MF_BYCOMMAND) != static_cast<UINT>(-1);
-			if (!hasEncryptionItems)
-			{
-				continue;
-			}
-
-			// Reuse the former "Steganos" submenu as a local encryption settings menu.
-			MENUITEMINFOW topMenuInfo{ sizeof(topMenuInfo) };
-			topMenuInfo.fMask = MIIM_STRING;
-			const std::wstring encryptionMenuCaption = GetEncryptionMenuCaption();
-			topMenuInfo.dwTypeData = const_cast<LPWSTR>(encryptionMenuCaption.c_str());
-			SetMenuItemInfoW(hMenu, topIndex, TRUE, &topMenuInfo);
-
-			for (int pos = GetMenuItemCount(hSubMenu) - 1; pos >= 0; --pos)
-			{
-				if ((GetMenuState(hSubMenu, pos, MF_BYPOSITION) & MF_SEPARATOR) != 0)
-				{
-					RemoveMenu(hSubMenu, pos, MF_BYPOSITION);
-				}
-			}
-			break;
-		}
-
-		ChangeMenuItemText(ID_STEGANOS_PASSWORD_MANAGER, GetEncryptionModernCaption());
-		ChangeMenuItemText(ID_STEGANOS_SAFE, GetEncryptionCompatibilityCaption());
-		RefreshToolbarLayout();
-		RefreshTopMenuLayout();
-		InvalidateTopBar();
+		const std::wstring systemCaption = GetThemeSystemCaption();
+		const std::wstring lightCaption = GetThemeLightCaption();
+		const std::wstring darkCaption = GetThemeDarkCaption();
+		const std::wstring themeCaption = GetThemeMenuCaption();
+		::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_SYSTEM, systemCaption.c_str());
+		::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_LIGHT, lightCaption.c_str());
+		::AppendMenuW(hThemeMenu, MF_STRING, ID_THEME_DARK, darkCaption.c_str());
+		::AppendMenuW(hViewMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hThemeMenu), themeCaption.c_str());
 	}
 
 	void UpdateEncryptionMenuChecks()
@@ -7747,10 +6541,10 @@ public:
 
 		CMenuHandle menu(hMenu);
 		menu.CheckMenuItem(
-			ID_STEGANOS_PASSWORD_MANAGER,
+			ID_ENCRYPTION_SCRYPT,
 			MF_BYCOMMAND | (m_kdfMode == AESLayer::KdfMode::Scrypt ? MF_CHECKED : MF_UNCHECKED));
 		menu.CheckMenuItem(
-			ID_STEGANOS_SAFE,
+			ID_ENCRYPTION_PBKDF2,
 			MF_BYCOMMAND | (m_kdfMode == AESLayer::KdfMode::Pbkdf2Sha256 ? MF_CHECKED : MF_UNCHECKED));
 	}
 
@@ -7804,41 +6598,32 @@ public:
 		SetMenuItemInfoW(hMenu, id, FALSE, &mii);
 	}
 
-	LRESULT OnEditCopy(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	HWND ActiveTextControl() const
 	{
-		m_view.Copy();
-		return 0;
+		const HWND focus = ::GetFocus();
+		if (focus && (focus == m_hFindPanelFindEdit || focus == m_hFindPanelReplaceEdit)) return focus;
+		return IsMarkdownVisible() ? m_preview.handle() : m_view.m_hWnd;
 	}
 
-	LRESULT OnEditCut(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	LRESULT OnEditCopy(WORD, WORD, HWND, BOOL&)
 	{
-		m_view.Cut();
-		return 0;
+		return ::SendMessageW(ActiveTextControl(), WM_COPY, 0, 0);
 	}
 
-	LRESULT OnEditPaste(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	LRESULT OnEditCut(WORD, WORD, HWND, BOOL&)
 	{
-		const HWND hFocus = ::GetFocus();
-		if (hFocus == m_hFindPanelFindEdit || hFocus == m_hFindPanelReplaceEdit)
-		{
-			::SendMessageW(hFocus, WM_PASTE, 0, 0);
-			return 0;
-		}
-		if (m_pCurrentFindReplaceDialog &&
-			::IsWindow(m_pCurrentFindReplaceDialog->m_hWnd) &&
-			::IsWindowVisible(m_pCurrentFindReplaceDialog->m_hWnd))
-		{
-			m_pCurrentFindReplaceDialog->SendMessageToDescendants(WM_PASTE, 0, 0);
-		}
-		else
-		{
-			m_view.Paste();
-		}
-		return 0;
+		return IsMarkdownVisible() ? 0 : ::SendMessageW(ActiveTextControl(), WM_CUT, 0, 0);
+	}
+
+	LRESULT OnEditPaste(WORD, WORD, HWND, BOOL&)
+	{
+		return IsMarkdownVisible() ? 0 : ::SendMessageW(ActiveTextControl(), WM_PASTE, 0, 0);
 	}
 
 	LRESULT OnEditUndo(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
+		if (IsMarkdownVisible()) return 0;
+		if (ActiveTextControl() != m_view.m_hWnd) return ::SendMessageW(ActiveTextControl(), WM_UNDO, 0, 0);
 		if (!m_listUndo.empty())
 		{
 			::KillTimer(m_hWnd, kUndoTimer);
@@ -7934,13 +6719,12 @@ public:
 			return;
 		}
 
-		std::wstring document = utf8_to_wstring(GetText());
-		std::wstring lookupDocument = document;
-		std::wstring lookupFind = findText;
+		auto lookupDocument = GetControlText(m_view);
+		auto lookupFind = findText;
 		if (!(m_dwSearchFlags & FR_MATCHCASE))
 		{
-			lookupDocument = ToLowerWide(lookupDocument);
-			lookupFind = ToLowerWide(lookupFind);
+			lookupDocument = ToLowerWide(std::move(lookupDocument));
+			lookupFind = ToLowerWide(std::move(lookupFind));
 		}
 
 		size_t pos = 0;
@@ -7967,10 +6751,6 @@ public:
 
 	void SetFindPanelVisible(const bool visible)
 	{
-		if (visible && m_pCurrentFindReplaceDialog != nullptr && ::IsWindow(m_pCurrentFindReplaceDialog->m_hWnd))
-		{
-			m_pCurrentFindReplaceDialog->ShowWindow(SW_HIDE);
-		}
 		if (!visible)
 		{
 			m_isFindPanelOptionsPopupVisible = false;
@@ -8058,13 +6838,9 @@ public:
 			return std::wstring{};
 		}
 
-		std::wstring selected(static_cast<size_t>(selEnd - selStart) + 1, L'\0');
-		::SendMessageW(m_view, EM_GETSELTEXT, 0, reinterpret_cast<LPARAM>(selected.data()));
-		if (!selected.empty() && selected.back() == L'\0')
-		{
-			selected.pop_back();
-		}
-		return selected;
+		std::wstring text(static_cast<size_t>(selEnd) + 1, L'\0');
+		const int copied = ::GetWindowTextW(m_view, text.data(), selEnd + 1);
+		return copied == selEnd ? text.substr(selStart, selEnd - selStart) : std::wstring{};
 	}
 
 	bool IsSelectionEqualToSearch(const std::wstring& searchText) const
@@ -8120,37 +6896,39 @@ public:
 			return;
 		}
 
-		std::wstring document = utf8_to_wstring(GetText());
-		std::wstring lookupDocument = document;
-		std::wstring lookupFind = findText;
-		std::wstring lookupReplace = replaceText;
-		if (!(m_dwSearchFlags & FR_MATCHCASE))
-		{
-			lookupDocument = ToLowerWide(lookupDocument);
-			lookupFind = ToLowerWide(lookupFind);
-			lookupReplace = ToLowerWide(lookupReplace);
-		}
+		const auto document = GetControlText(m_view);
+		const bool matchCase = (m_dwSearchFlags & FR_MATCHCASE) != 0;
+		const std::wstring folded = matchCase ? std::wstring{} : ToLowerWide(document);
+		const auto& lookup = matchCase ? document : folded;
+		const auto needle = matchCase ? findText : ToLowerWide(findText);
 
+		// Build the result once. Repeated in-place replacement shifts a large
+		// document on every match, and can truncate the result at the EDIT limit.
+		std::wstring result;
 		size_t pos = 0;
-		size_t replacedCount = 0;
-		while (true)
+		const auto limit = LockNote::Core::CryptoService::MaxSupportedPlaintextBytes();
+		for (auto hit = lookup.find(needle); hit != std::wstring::npos; hit = lookup.find(needle, pos))
 		{
-			const size_t hit = lookupDocument.find(lookupFind, pos);
-			if (hit == std::wstring::npos)
+			if (result.size() + hit - pos + replaceText.size() > limit)
 			{
-				break;
+				Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+				return;
 			}
-			document.replace(hit, findText.size(), replaceText);
-			lookupDocument.replace(hit, lookupFind.size(), lookupReplace);
-			pos = hit + replaceText.size();
-			++replacedCount;
+			result.append(document, pos, hit - pos);
+			result.append(replaceText);
+			pos = hit + needle.size();
 		}
-
-		if (replacedCount > 0)
+		if (pos)
 		{
+			result.append(document, pos);
+			if (result.size() > limit || (!result.empty() && LockNote::Text::ToUtf8(result, WC_ERR_INVALID_CHARS, limit).empty()))
+			{
+				Utils::MessageBox(*this, WSTR(IDS_SAVE_FAILED), MB_OK | MB_ICONERROR);
+				return;
+			}
 			FinishTyping();
 			m_view.SetSelAll();
-			m_view.ReplaceSel(document.c_str(), TRUE);
+			m_view.ReplaceSel(result.c_str(), TRUE);
 			m_view.SetSel(0, 0);
 			UpdateStatusBar();
 		}
@@ -8159,6 +6937,7 @@ public:
 
 	LRESULT OnEditFind(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
+		ClosePreview();
 		SetFindPanelVisible(true);
 		ApplyFindPanelFontsAndTexts();
 		std::wstring initialText = GetSelectedEditorText();
@@ -8181,13 +6960,9 @@ public:
 
 	void FindNext()
 	{
-		if (m_isFindPanelVisible)
-		{
-			SyncSearchTextFromFindPanel();
-		}
 		int nBegin = 0;
 		int nEnd = 0;
-		std::wstring wtext = utf8_to_wstring(GetText());
+		auto wtext = GetControlText(m_view);
 		std::wstring wsearchtext = utf8_to_wstring(m_strSearchString);
 		if (wsearchtext.empty())
 		{
@@ -8269,8 +7044,10 @@ public:
 
 	LRESULT OnEditReplace(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
+		ClosePreview();
 		SetFindPanelVisible(true);
 		m_isReplacePanelVisible = true;
+		SyncSearchTextFromFindPanel();
 		ApplyFindPanelFontsAndTexts();
 		UpdateFindPanelVisibility();
 		LayoutMainControls();
@@ -8384,36 +7161,14 @@ public:
 		return 0;
 	}
 
-	LRESULT OnEditSelectAll(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
+	LRESULT OnEditSelectAll(WORD, WORD, HWND, BOOL&)
 	{
-		m_view.SetSelAll();
-		return 0;
+		return ::SendMessageW(ActiveTextControl(), EM_SETSEL, 0, -1);
 	}
 
 	LRESULT OnFileExit(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
 		PostMessage(WM_CLOSE);
-		return 0;
-	}
-
-	LRESULT OnFindMsgString(UINT, WPARAM, LPARAM lParam, BOOL&)
-	{
-		CFindReplaceDialog* pDlgFindReplace = CFindReplaceDialog::GetNotifier(lParam);
-		ATLASSERT(m_pCurrentFindReplaceDialog == pDlgFindReplace);
-
-		m_dwSearchFlags = (pDlgFindReplace->m_fr.Flags) & (FR_WHOLEWORD|FR_MATCHCASE|FR_DOWN);
-		m_strSearchString = wstring_to_utf8(pDlgFindReplace->GetFindString());
-
-		if (pDlgFindReplace->IsTerminating())
-		{
-			DetachFindDialogSubclass(pDlgFindReplace->m_hWnd);
-			m_pCurrentFindReplaceDialog = nullptr;
-		}
-		else if (pDlgFindReplace->FindNext())
-		{
-			FindNext();
-		}
-
 		return 0;
 	}
 
@@ -8488,7 +7243,7 @@ public:
 	LRESULT OnSetEncryptionMode(WORD /*wNotifyCode*/, WORD wID, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 	{
 		const AESLayer::KdfMode oldMode = m_kdfMode;
-		m_kdfMode = (wID == ID_STEGANOS_SAFE)
+		m_kdfMode = (wID == ID_ENCRYPTION_PBKDF2)
 			? AESLayer::KdfMode::Pbkdf2Sha256
 			: AESLayer::KdfMode::Scrypt;
 

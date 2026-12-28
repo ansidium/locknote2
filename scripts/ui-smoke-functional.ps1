@@ -97,6 +97,11 @@ $Ids = @{
     ID_EDIT_FINDPREVIOUS = 32801
     ID_EDIT_REPLACE_PANEL = 32802
     ID_VIEW_COMMAND_PALETTE = 32803
+    ID_VIEW_MARKDOWN = 32804
+    ID_MARKDOWN_BOLD = 32805
+    ID_MARKDOWN_ITALIC = 32806
+    IDC_NOTE_EDITOR = 1016
+    IDC_MARKDOWN_PREVIEW = 1017
     ID_THEME_LIGHT = 32799
     ID_THEME_DARK = 32800
     FindPanelToggleButton = 0xE920
@@ -220,11 +225,20 @@ function Get-ChildById {
 
 function Get-ProcessMainWindow {
     param([System.Diagnostics.Process]$Process)
-    $candidate = Get-Process -Id $Process.Id -ErrorAction SilentlyContinue
-    if ($candidate -ne $null -and $candidate.MainWindowHandle -ne 0) {
-        return [IntPtr]$candidate.MainWindowHandle
-    }
-    return [IntPtr]::Zero
+    # Windows may expose input method overlays before the editor.
+    $script:frame = [IntPtr]::Zero
+    [void][LockNote2FunctionalSmokeNative]::EnumWindows({
+        param($hwnd, $lParam)
+        [uint32]$owner = 0
+        [void][LockNote2FunctionalSmokeNative]::GetWindowThreadProcessId($hwnd, [ref]$owner)
+        if ($owner -eq $Process.Id -and [LockNote2FunctionalSmokeNative]::IsWindowVisible($hwnd) -and
+            [LockNote2FunctionalSmokeNative]::GetDlgItem($hwnd, $Ids.IDC_NOTE_EDITOR) -ne [IntPtr]::Zero) {
+            $script:frame = $hwnd
+            return $false
+        }
+        return $true
+    }, [IntPtr]::Zero)
+    return $script:frame
 }
 
 function Wait-MainWindow {
@@ -364,33 +378,6 @@ function Write-Diagnostics {
     $payload | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $Path -Encoding UTF8
 }
 
-function Get-VisibleChildWindowsByArea {
-    param([IntPtr]$MainHwnd)
-
-    $script:ln2ChildCandidates = New-Object System.Collections.Generic.List[object]
-    [LockNote2FunctionalSmokeNative]::EnumChildWindows($MainHwnd, {
-        param($childHwnd, $lParam)
-        if (-not [LockNote2FunctionalSmokeNative]::IsWindowVisible($childHwnd)) {
-            return $true
-        }
-
-        [LockNote2FunctionalSmokeNative+RECT]$childRect = New-Object LockNote2FunctionalSmokeNative+RECT
-        [LockNote2FunctionalSmokeNative]::GetWindowRect($childHwnd, [ref]$childRect) | Out-Null
-        $area = ($childRect.Right - $childRect.Left) * ($childRect.Bottom - $childRect.Top)
-        if ($area -gt 10000) {
-            $script:ln2ChildCandidates.Add([pscustomobject][ordered]@{
-                hwnd = $childHwnd
-                area = $area
-                class = Get-WindowClassName -Hwnd $childHwnd
-                id = [LockNote2FunctionalSmokeNative]::GetDlgCtrlID($childHwnd)
-            })
-        }
-        return $true
-    }, [IntPtr]::Zero) | Out-Null
-
-    return @($script:ln2ChildCandidates | Sort-Object area -Descending)
-}
-
 function Get-EditText {
     param([IntPtr]$EditHwnd)
     $length = [LockNote2FunctionalSmokeNative]::SendMessageW($EditHwnd, 0x000E, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32()
@@ -411,30 +398,17 @@ function Set-EditorContent {
 function Resolve-EditorHandleAndSetText {
     param([IntPtr]$MainHwnd, [string]$Text)
 
-    foreach ($candidate in (Get-VisibleChildWindowsByArea -MainHwnd $MainHwnd)) {
-        Set-EditorContent -Hwnd $candidate.hwnd -Text $Text
-        if ((Get-EditText -EditHwnd $candidate.hwnd) -eq $Text) {
-            return $candidate.hwnd
-        }
-    }
-
-    return [IntPtr]::Zero
+    $editor = Get-ChildById $MainHwnd $Ids.IDC_NOTE_EDITOR
+    Assert-True ($editor -ne [IntPtr]::Zero) "Missing note editor."
+    Set-EditorContent $editor $Text
+    return Resolve-EditorHandleByExpectedText $MainHwnd $Text
 }
 
 function Resolve-EditorHandleByExpectedText {
     param([IntPtr]$MainHwnd, [string]$ExpectedText)
-
-    $fallback = [IntPtr]::Zero
-    foreach ($candidate in (Get-VisibleChildWindowsByArea -MainHwnd $MainHwnd)) {
-        if ($fallback -eq [IntPtr]::Zero) {
-            $fallback = $candidate.hwnd
-        }
-        if ((Get-EditText -EditHwnd $candidate.hwnd) -eq $ExpectedText) {
-            return $candidate.hwnd
-        }
-    }
-
-    return $fallback
+    $editor = Get-ChildById $MainHwnd $Ids.IDC_NOTE_EDITOR
+    Assert-True ($editor -ne [IntPtr]::Zero -and (Get-EditText $editor) -ceq $ExpectedText) "Unexpected editor contents."
+    return $editor
 }
 
 function Get-SelectionRange {
@@ -720,12 +694,14 @@ function Test-PasswordDialogTheme {
     $themeProcess = $null
     try {
         Copy-Item -LiteralPath $resolvedExePath -Destination $themeExePath -Force
-        $themeProcess = Start-Process -FilePath $themeExePath -PassThru
+        $themeProcess = Start-Process -FilePath $themeExePath -PassThru -NoNewWindow
         $themeHwnd = Wait-MainWindow -Process $themeProcess
         Assert-True ($themeHwnd -ne [IntPtr]::Zero) "Password theme smoke main window was not detected for $ThemeName."
         Prepare-Window -Hwnd $themeHwnd
         Post-Command -Hwnd $themeHwnd -CommandId $ThemeCommandId
         Start-Sleep -Milliseconds 250
+        Save-WindowShot $themeHwnd (Join-Path $resolvedOutputDir "$runId-editor-$ThemeName.png")
+        Write-Diagnostics (Join-Path $resolvedOutputDir "$runId-$ThemeName.json") $themeHwnd $themeProcess.Id
         $themeEditor = Resolve-EditorHandleAndSetText -MainHwnd $themeHwnd -Text "password theme $ThemeName smoke $runId"
         Assert-True ($themeEditor -ne [IntPtr]::Zero) "Password theme smoke editor was not found for $ThemeName."
         Post-Command -Hwnd $themeHwnd -CommandId $Ids.ID_FILE_SAVE
@@ -746,7 +722,7 @@ try {
     Write-Log "Starting functional UI smoke for $resolvedExePath"
     $editorCopy = Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-editor.exe"
     Copy-Item -LiteralPath $resolvedExePath -Destination $editorCopy
-    $process = Start-Process -FilePath $editorCopy -PassThru
+    $process = Start-Process -FilePath $editorCopy -PassThru -NoNewWindow
     $mainHwnd = Wait-MainWindow -Process $process
     Assert-True ($mainHwnd -ne [IntPtr]::Zero) "Main window was not detected."
     Prepare-Window -Hwnd $mainHwnd
@@ -759,6 +735,54 @@ try {
     Save-WindowShot $about (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-about.png")
     Send-Command $about $Ids.IDOK
     Add-StepResult -Name "about" -Status "passed" -Details "Verified copyright in About."
+
+    $editor = Resolve-EditorHandleAndSetText $mainHwnd 'Тест 🌊'
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, [IntPtr]0, [IntPtr]4)
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_BOLD
+    Assert-True ((Get-EditText $editor) -ceq '**Тест** 🌊') 'Bold failed on a Unicode selection.'
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_ITALIC
+    Assert-True ((Get-EditText $editor) -ceq '***Тест*** 🌊') 'Italic damaged bold.'
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_ITALIC
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_BOLD
+    Assert-True ((Get-EditText $editor) -ceq 'Тест 🌊') 'Removing emphasis changed the original text.'
+    [void][LockNote2FunctionalSmokeNative]::SendMessageW($editor, 0x00B1, [IntPtr]4, [IntPtr]4)
+    Send-Command $mainHwnd $Ids.ID_MARKDOWN_ITALIC
+    $range = Get-SelectionRange $editor
+    Assert-True ((Get-EditText $editor) -ceq 'Тест** 🌊' -and $range[0] -eq 5 -and $range[1] -eq 5) 'Missing caret inside empty emphasis.'
+    Add-StepResult "formatting" "passed" "Toggled bold, italic and nested emphasis on Cyrillic text."
+
+    $markdown = "# Север 🌊`r`n`r`n**École** and *italic*`r`n- [x] Done`r`n- [ ] Open`r`n`r`n[local label](https://example.invalid)`r`n![offline](file:///unused)`r`n==mark== ~~old~~ [[Note]]"
+    $editor = Resolve-EditorHandleAndSetText $mainHwnd $markdown
+    Assert-True ($editor -ne [IntPtr]::Zero) "Cannot enter Markdown."
+    Send-Command $mainHwnd $Ids.ID_VIEW_MARKDOWN
+    $preview = Get-ChildById $mainHwnd $Ids.IDC_MARKDOWN_PREVIEW
+    Assert-True ($preview -ne [IntPtr]::Zero -and [LockNote2FunctionalSmokeNative]::IsWindowVisible($preview)) "Preview not shown."
+    $rendered = Get-EditText $preview
+    foreach ($word in @("Север 🌊", "École", "☑", "☐", "offline", "local label", "mark", "Note")) {
+        Assert-True ($rendered.Contains($word)) "Missing '$word' in Markdown preview."
+    }
+    Assert-True ($rendered -notmatch 'https:|file:|\*\*|^#|\[\[|~~|==') "Unparsed Markdown or resource URL in preview."
+    Send-Command $mainHwnd $Ids.ID_THEME_DARK
+    Save-WindowShot $mainHwnd (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-markdown.png")
+    Send-Command $mainHwnd $Ids.ID_VIEW_MARKDOWN
+    Assert-True ((Get-EditText $editor) -ceq $markdown) "Preview modified the source."
+    Send-Command $mainHwnd $Ids.ID_THEME_LIGHT
+    Add-StepResult "markdown" "passed" "Headings, formatting, tasks, Unicode, inert links and source restoration."
+
+    Send-Command $mainHwnd $Ids.ID_EDIT_FIND
+    $queryEdit = Get-ChildById $mainHwnd $Ids.FindPanelFindEdit
+    Set-WindowTextValue $queryEdit "École"
+    Send-Command $mainHwnd $Ids.FindPanelCloseButton
+    Set-EditorContent $editor "First`r`nFirst"
+    Send-Command $mainHwnd $Ids.ID_EDIT_REPLACE_PANEL
+    $counter = Get-ChildById $mainHwnd $Ids.FindPanelStatus
+    Assert-True ((Get-WindowTextValue $counter) -notmatch '^\d+/\d+$') "Stale count after reopening the panel."
+    Set-WindowTextValue $queryEdit "First"
+    Set-WindowTextValue (Get-ChildById $mainHwnd $Ids.FindPanelReplaceEdit) "Longer text"
+    Send-Command $mainHwnd $Ids.FindPanelReplaceButton
+    Assert-True ((Get-EditText $editor) -ceq "Longer text`r`nFirst") "Single replacement failed."
+    Send-Command $mainHwnd $Ids.FindPanelCloseButton
+    Add-StepResult "replace-one" "passed" "Reopening search refreshed the count and changed only one line."
 
     $longText = ("A line of text" + [Environment]::NewLine) * 200
     $editor = Resolve-EditorHandleAndSetText $mainHwnd $longText
@@ -892,14 +916,15 @@ try {
             Copy-Item -LiteralPath $resolvedExePath -Destination $roundtripExePath -Force
             $initialWriteTime = (Get-Item -LiteralPath $roundtripExePath).LastWriteTimeUtc
             $roundtripPassword = "LockNote2Smoke!"
-            $roundtripText = "Заметка é $runId"
+            $roundtripText = "# Заметка é $runId`r`n`r`n**abc** A0O1lI ☑"
 
-            $saveProcess = Start-Process -FilePath $roundtripExePath -PassThru
+            $saveProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             $saveHwnd = Wait-MainWindow -Process $saveProcess
             Assert-True ($saveHwnd -ne [IntPtr]::Zero) "Roundtrip save main window was not detected."
             Prepare-Window -Hwnd $saveHwnd
             $saveEditor = Resolve-EditorHandleAndSetText -MainHwnd $saveHwnd -Text $roundtripText
             Assert-True ($saveEditor -ne [IntPtr]::Zero) "Roundtrip save editor was not found."
+            Send-Command $saveHwnd $Ids.ID_VIEW_MARKDOWN
             Post-Command -Hwnd $saveHwnd -CommandId $Ids.ID_FILE_SAVE
             [void](Enter-PasswordDialog -ProcessId $saveProcess.Id -Password $roundtripPassword -DualInput)
             $changed = Wait-Until -Timeout 12000 -PollMs 300 -Condition {
@@ -913,7 +938,7 @@ try {
             Assert-True ($changed -and -not $saveProcess.HasExited) "Save did not update the EXE while the editor was open."
             $saveProcess.Kill()
             Assert-True ($saveProcess.WaitForExit(4000)) "Saved editor did not exit after termination."
-            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru
+            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             Assert-True ($openHwnd -ne [IntPtr]::Zero) "Roundtrip reopen main window was not detected after password entry."
@@ -921,6 +946,7 @@ try {
             $openEditor = Resolve-EditorHandleByExpectedText -MainHwnd $openHwnd -ExpectedText $roundtripText
             $reopenedText = Get-EditText -EditHwnd $openEditor
             Assert-True ($reopenedText -eq $roundtripText) "Roundtrip text mismatch. Expected '$roundtripText', got '$reopenedText'."
+            Save-WindowShot $openHwnd (Join-Path $resolvedOutputDir "ui-functional-smoke-$runId-long-name.png")
             $secondText = "Сохранение при закрытии $runId"
             Set-EditorContent $openEditor $secondText
             $savedHash = (Get-FileHash $roundtripExePath).Hash
@@ -949,7 +975,7 @@ try {
                 @(Get-ChildItem -LiteralPath $resolvedOutputDir -Filter '*.tmp' | Where-Object { $_.Name -notin $beforeTemps }).Count -eq 0
             }
             Assert-True ($clean -eq $true) "Normal exit left a retired image."
-            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru
+            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd $secondText
@@ -963,7 +989,7 @@ try {
             Send-Command $openHwnd $Ids.ID_FILE_SAVE
             Request-EditorClose $openHwnd
             Assert-True ($openProcess.WaitForExit(5000)) "Password-only edit failed to save."
-            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru
+            $openProcess = Start-Process -FilePath $roundtripExePath -PassThru -NoNewWindow
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd $secondText
@@ -985,7 +1011,7 @@ try {
             Request-EditorClose $openHwnd
             Assert-True ($openProcess.WaitForExit(5000)) "Unmodified EXE did not close."
             Assert-True ((Get-FileHash $roundtripExePath).Hash -eq $exeHash) "Save a Copy changed the current EXE."
-            $openProcess = Start-Process -FilePath $editorCopy -ArgumentList ('"' + $modernPath + '"') -PassThru
+            $openProcess = Start-Process -FilePath $editorCopy -ArgumentList ('"' + $modernPath + '"') -PassThru -NoNewWindow
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd $secondText
@@ -994,7 +1020,7 @@ try {
             Send-Command $openHwnd $Ids.ID_FILE_SAVE
             Request-EditorClose $openHwnd
             Assert-True ($openProcess.WaitForExit(5000)) "Changed .ln2 did not close."
-            $openProcess = Start-Process -FilePath $editorCopy -ArgumentList ('"' + $modernPath + '"') -PassThru
+            $openProcess = Start-Process -FilePath $editorCopy -ArgumentList ('"' + $modernPath + '"') -PassThru -NoNewWindow
             [void](Enter-PasswordDialog -ProcessId $openProcess.Id -Password $roundtripPassword)
             $openHwnd = Wait-MainWindow -Process $openProcess
             $openEditor = Resolve-EditorHandleByExpectedText $openHwnd "Edited .ln2"

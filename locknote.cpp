@@ -29,7 +29,7 @@
 
 #include "resource.h"
 
-#include "locknoteView.h"
+
 #include "AboutDlg.h"
 #include "PasswordDlg.h"
 #include "MainFrm.h"
@@ -125,49 +125,7 @@ int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 	}
 	else if (__argc > 1)
 	{
-		int nResult = Utils::MessageBox(NULL, WSTR(IDS_ASK_CONVERT_FILES), MB_YESNO | MB_ICONQUESTION);
-		if (nResult == IDYES)
-		{
-			int nConverted = 0;
-			std::string encryptPassword;
-			for (int nIndex = 1; nIndex < __argc; nIndex++)
-			{
-#ifdef _UNICODE
-				const std::string filename = wstring_to_utf8(__wargv[nIndex]);
-#else
-				const std::string filename = __argv[nIndex];
-#endif
-				if (HasExtension(filename, ".txt"))
-				{
-					std::string newfilename = filename.substr(0, filename.size() - 4);
-					newfilename += ".exe";
-					std::string text;
-					std::string password;
-					if (LoadTextFromFile(filename, text, password))
-					{
-						if (SaveTextToFile(newfilename, text, encryptPassword))
-						{
-							nConverted += 1;
-						}
-					}
-				}
-				else
-				{
-					std::array<wchar_t, 512> message{};
-					const std::wstring wideFilename = utf8_to_wstring(filename);
-					swprintf_s(message.data(), message.size(), WSTR(IDS_CANT_CONVERT).c_str(), wideFilename.c_str());
-					Utils::MessageBox(NULL, message.data(), MB_OK | MB_ICONERROR);
-				}
-			}
-
-			if (nConverted)
-			{
-				std::array<wchar_t, 256> message{};
-				swprintf_s(message.data(), message.size(), WSTR(IDS_CONVERT_DONE).c_str(), nConverted);
-				Utils::MessageBox(NULL, message.data(), MB_OK | MB_ICONINFORMATION);
-			}
-		}
-
+		ImportTextFiles(nullptr, std::vector<std::wstring>(__wargv + 1, __wargv + __argc), false);
 		return 0;
 	}
 

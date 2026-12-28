@@ -11,6 +11,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "../../utf8unicode.h"
 
 #include <algorithm>
 #include <array>
@@ -195,7 +196,15 @@ namespace LockNote::Core
 			return value;
 		}
 
-		bool ReadWholeFile(const std::wstring& path, std::string& text, std::string& errorCode)
+		bool IsValidUtf8(std::string_view input)
+		{
+			// A size query validates UTF-8 without allocating a second copy of the note.
+			return input.empty() || ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, input.data(),
+				static_cast<int>(input.size()), nullptr, 0) > 0;
+		}
+
+		bool ReadWholeFile(const std::wstring& path, std::string& text, std::string& errorCode,
+			size_t byteLimit = ModernDocumentService::MaxSupportedDocumentBytes())
 		{
 			text.clear();
 			HANDLE hFile = ::CreateFileW(
@@ -219,7 +228,7 @@ namespace LockNote::Core
 				errorCode = "size-read-failed";
 				return false;
 			}
-			if (static_cast<unsigned long long>(fileSize.QuadPart) > ModernDocumentService::MaxSupportedDocumentBytes())
+			if (static_cast<unsigned long long>(fileSize.QuadPart) > byteLimit)
 			{
 				::CloseHandle(hFile);
 				errorCode = "document-too-large";
@@ -681,6 +690,98 @@ namespace LockNote::Core
 		FileResult result = FileResult::Success();
 		result.documentText = std::move(text);
 		return result;
+	}
+
+	bool FileDocumentService::HasPlainTextExtension(const std::wstring& path)
+	{
+		const auto lower = ToLowerPath(path);
+		return lower.find(L'\0') == std::wstring::npos && (lower.ends_with(L".txt") || lower.ends_with(L".md"));
+	}
+
+	FileResult FileDocumentService::ImportPlainText(const std::wstring& path, const unsigned int fallbackCodePage)
+	{
+		if (!HasPlainTextExtension(path))
+			return FileResult::Failure("unsupported-extension");
+
+		std::string bytes, error;
+		[[maybe_unused]] const auto wipeBytes = MakeScopeExit([&bytes]() noexcept { WipeString(bytes); });
+		if (!ReadWholeFile(path, bytes, error, kProductPlaintextLimitBytes))
+			return FileResult::Failure(error);
+
+		// A BOM is authoritative. Never reinterpret damaged Unicode as legacy ANSI.
+		std::string_view input(bytes);
+		const bool little = input.starts_with("\xFF\xFE");
+		const bool big = input.starts_with("\xFE\xFF");
+		std::wstring wide;
+		if (little || big)
+		{
+			input.remove_prefix(2);
+			if (input.size() % 2 != 0)
+				return FileResult::Failure("invalid-utf16");
+			wide.resize(input.size() / 2);
+			for (size_t i = 0; i < wide.size(); ++i)
+			{
+				const auto first = static_cast<unsigned char>(input[2 * i]);
+				const auto second = static_cast<unsigned char>(input[2 * i + 1]);
+				wide[i] = static_cast<wchar_t>(little ? first | (second << 8) : (first << 8) | second);
+			}
+		}
+		else
+		{
+			const bool tagged = input.starts_with("\xEF\xBB\xBF");
+			if (tagged)
+				input.remove_prefix(3);
+			if (input.find('\0') != std::string_view::npos)
+				return FileResult::Failure("embedded-nul");
+			if (IsValidUtf8(input))
+			{
+				if (tagged)
+					bytes.erase(0, 3);
+				auto result = FileResult::Success();
+				result.documentText = std::move(bytes);
+				return result;
+			}
+			if (tagged || fallbackCodePage == CP_UTF8)
+				return FileResult::Failure("invalid-utf8");
+			wide = Text::ToWide(input, fallbackCodePage, MB_ERR_INVALID_CHARS);
+		}
+
+		[[maybe_unused]] auto wipeWide = MakeScopeExit([&wide]() noexcept {
+			SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+		});
+		if ((!input.empty() && wide.empty()) || wide.find(L'\0') != std::wstring::npos)
+			return FileResult::Failure("invalid-text");
+		auto result = FileResult::Success();
+		result.documentText = Text::ToUtf8(wide, WC_ERR_INVALID_CHARS, kProductPlaintextLimitBytes);
+		if (!wide.empty() && result.documentText.empty())
+			return FileResult::Failure("invalid-or-oversized-text");
+		return result;
+	}
+
+	FileResult FileDocumentService::ExportPlainText(const std::wstring& path, const std::string& utf8)
+	{
+		if (!HasPlainTextExtension(path))
+			return FileResult::Failure("unsupported-extension");
+		if (utf8.size() > kProductPlaintextLimitBytes || utf8.find('\0') != std::string::npos ||
+			!IsValidUtf8(utf8))
+			return FileResult::Failure("invalid-or-oversized-text");
+
+		std::wstring target, directory, temp;
+		if (!GetFullPathAndDirectory(path, target, directory) || !CreateTempSiblingPath(directory, temp))
+			return FileResult::Failure("temp-create-failed");
+		std::string check, error;
+		[[maybe_unused]] const auto cleanup = MakeScopeExit([&]() noexcept {
+			WipeString(check);
+			if (!temp.empty())
+				::DeleteFileW(temp.c_str());
+		});
+		if (!WriteWholeFileWithFlush(temp, utf8, error) ||
+			!ReadWholeFile(temp, check, error, kProductPlaintextLimitBytes))
+			return FileResult::Failure(error);
+		if (check != utf8 || !ReplaceFileWithTemp(temp, target))
+			return FileResult::Failure("export-failed");
+		temp.clear();
+		return FileResult::Success();
 	}
 
 	FileResult FileDocumentService::OpenModernDocument(const std::wstring& path, const std::string_view password)

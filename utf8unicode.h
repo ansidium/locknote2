@@ -1,116 +1,57 @@
-#ifndef _UTF8UNICODE
-#define _UTF8UNICODE
-
 #pragma once
 
-#include <algorithm>
+#include <limits>
 #include <string>
-
+#include <string_view>
 #include <windows.h>
 
-std::string wchar_to_utf8(LPCWSTR lpString, bool bIncludeZero = false)
+namespace LockNote::Text
 {
-	if (lpString == nullptr)
+	inline std::wstring ToWide(std::string_view text, UINT codePage, DWORD flags)
 	{
-		return {};
+		if (text.empty() || text.size() > static_cast<size_t>((std::numeric_limits<int>::max)()))
+			return {};
+		const int length = static_cast<int>(text.size());
+		const int count = ::MultiByteToWideChar(codePage, flags, text.data(), length, nullptr, 0);
+		if (count <= 0)
+			return {};
+
+		std::wstring output(static_cast<size_t>(count), L'\0');
+		if (::MultiByteToWideChar(codePage, flags, text.data(), length, output.data(), count) != count)
+			return {};
+		return output;
 	}
 
-	const int requiredChars = WideCharToMultiByte(
-		CP_UTF8,
-		0,
-		lpString,
-		-1,
-		nullptr,
-		0,
-		nullptr,
-		nullptr);
-	if (requiredChars <= 0)
+	inline std::string ToUtf8(std::wstring_view text, DWORD flags, size_t byteLimit)
 	{
-		return {};
-	}
+		if (text.empty() || text.size() > static_cast<size_t>((std::numeric_limits<int>::max)()))
+			return {};
+		const int length = static_cast<int>(text.size());
+		const int count = ::WideCharToMultiByte(CP_UTF8, flags, text.data(), length, nullptr, 0, nullptr, nullptr);
+		if (count <= 0 || static_cast<size_t>(count) > byteLimit)
+			return {};
 
-	std::string result(static_cast<size_t>(requiredChars), '\0');
-	const int writtenChars = WideCharToMultiByte(
-		CP_UTF8,
-		0,
-		lpString,
-		-1,
-		result.data(),
-		requiredChars,
-		nullptr,
-		nullptr);
-	if (writtenChars <= 0)
-	{
-		return {};
+		std::string output(static_cast<size_t>(count), '\0');
+		if (::WideCharToMultiByte(CP_UTF8, flags, text.data(), length, output.data(), count, nullptr, nullptr) != count)
+			return {};
+		return output;
 	}
-
-	if (!bIncludeZero && !result.empty() && result.back() == '\0')
-	{
-		result.pop_back();
-	}
-	return result;
 }
 
-std::string wstring_to_utf8(const std::wstring& str, bool bIncludeZero = false)
+inline std::string wstring_to_utf8(std::wstring_view text)
 {
-	return wchar_to_utf8(str.c_str(), bIncludeZero);
+	return LockNote::Text::ToUtf8(text, 0, (std::numeric_limits<size_t>::max)());
 }
 
-std::wstring utf8_to_wstring(LPCSTR lpString)
+inline std::string wchar_to_utf8(LPCWSTR text)
 {
-	if (lpString == nullptr)
-	{
+	return text ? wstring_to_utf8(text) : std::string{};
+}
+
+inline std::wstring utf8_to_wstring(std::string_view text)
+{
+	// A Win32 edit control cannot represent embedded NULs.
+	if (text.find('\0') != std::string_view::npos)
 		return {};
-	}
-
-	const int requiredChars = MultiByteToWideChar(
-		CP_UTF8,
-		0,
-		lpString,
-		-1,
-		nullptr,
-		0);
-	if (requiredChars <= 0)
-	{
-		return {};
-	}
-
-	std::wstring result(static_cast<size_t>(requiredChars), L'\0');
-	const int writtenChars = MultiByteToWideChar(
-		CP_UTF8,
-		0,
-		lpString,
-		-1,
-		result.data(),
-		requiredChars);
-	if (writtenChars <= 0)
-	{
-		return {};
-	}
-
-	if (!result.empty() && result.back() == L'\0')
-	{
-		result.pop_back();
-	}
-	return result;
+	return LockNote::Text::ToWide(text, CP_UTF8, 0);
 }
-
-std::wstring utf8_to_wstring(const std::string& s)
-{
-	return utf8_to_wstring(s.c_str());
-}
-
-// buffer must be deleted after use
-LPWSTR utf8_to_wchar(LPCSTR lpString)
-{
-	const std::wstring wide = utf8_to_wstring(lpString);
-	LPWSTR buffer = new WCHAR[wide.size() + 1];
-	std::fill(buffer, buffer + wide.size() + 1, L'\0');
-	if (!wide.empty())
-	{
-		std::copy(wide.begin(), wide.end(), buffer);
-	}
-	return buffer;
-}
-
-#endif // _UTF8UNICODE

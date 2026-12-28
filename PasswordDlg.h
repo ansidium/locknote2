@@ -320,7 +320,7 @@ private:
 		{
 			const bool focus = ::GetFocus() == GetDlgItem(kEdit[i]);
 			DialogStyle::RoundBox(dc, m_frames[i], m_style.input,
-				focus ? m_style.accent : m_style.border, focus ? m_style.Px(2) : 1, m_style.Px(10));
+				focus ? m_style.accent : m_style.border, focus ? m_style.Px(2) : 1, m_style.Px(10), m_style.surface);
 		}
 		return 0;
 	}

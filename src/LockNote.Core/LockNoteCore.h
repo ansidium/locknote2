@@ -93,7 +93,11 @@ namespace LockNote::Core
 	{
 	public:
 		static bool HasModernDocumentExtension(const std::wstring& path);
+		static bool HasPlainTextExtension(const std::wstring& path);
 		static FileResult ReadAllText(const std::wstring& path);
+		// Plain text is kept as UTF-8. A zero fallback selects the current Windows ANSI code page.
+		static FileResult ImportPlainText(const std::wstring& path, unsigned int fallbackCodePage = 0);
+		static FileResult ExportPlainText(const std::wstring& path, const std::string& utf8);
 		static FileResult OpenModernDocument(const std::wstring& path, std::string_view password);
 		static FileResult SaveModernDocument(
 			const std::wstring& path,

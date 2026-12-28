@@ -2,6 +2,7 @@
   "name": "locknote2",
   "version-string": "2.2.0",
   "dependencies": [
+    "md4c",
     {
       "name": "wtl",
       "version>=": "10.0.10320#5"

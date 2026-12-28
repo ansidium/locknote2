@@ -4,6 +4,7 @@
 #include <dwmapi.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string>
 
 #pragma comment(lib, "dwmapi.lib")
@@ -102,17 +103,59 @@ struct DialogStyle
 		return static_cast<int>(rc.bottom);
 	}
 
-	static void RoundBox(HDC dc, const RECT& rect, COLORREF fill, COLORREF stroke, int width, int radius)
+	static COLORREF BlendColors(const COLORREF base, const COLORREF tint, const BYTE accentAlpha)
 	{
-		CBrush brush;
-		brush.CreateSolidBrush(fill);
-		CPen pen;
-		pen.CreatePen(PS_SOLID, width, stroke);
-		auto oldBrush = ::SelectObject(dc, brush.m_hBrush);
-		auto oldPen = ::SelectObject(dc, pen.m_hPen);
-		::RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, radius, radius);
-		::SelectObject(dc, oldPen);
-		::SelectObject(dc, oldBrush);
+		const BYTE baseAlpha = static_cast<BYTE>(255 - accentAlpha);
+		const int r = (GetRValue(base) * baseAlpha + GetRValue(tint) * accentAlpha) / 255;
+		const int g = (GetGValue(base) * baseAlpha + GetGValue(tint) * accentAlpha) / 255;
+		const int b = (GetBValue(base) * baseAlpha + GetBValue(tint) * accentAlpha) / 255;
+		return RGB(r, g, b);
+	}
+
+	// Only the perimeter needs coverage blending. Keep large fills native to GDI.
+	static void RoundBox(HDC dc, RECT rect, COLORREF fill, COLORREF stroke, int width, int diameter, COLORREF surround)
+	{
+		const auto brush = static_cast<HBRUSH>(::GetStockObject(DC_BRUSH));
+		const COLORREF previous = ::SetDCBrushColor(dc, fill);
+		auto layer = [&](COLORREF color, COLORREF base, int radius)
+		{
+			if (::IsRectEmpty(&rect))
+				return;
+			const int limit = static_cast<int>((std::min)(rect.right - rect.left, rect.bottom - rect.top)) / 2;
+			radius = std::clamp(radius, 0, limit);
+			RECT middle{ rect.left, rect.top + radius, rect.right, rect.bottom - radius };
+			::SetDCBrushColor(dc, color);
+			::FillRect(dc, &middle, brush);
+			for (int row = 0; row < radius; ++row)
+			{
+				const double y = radius - row - 0.5;
+				const double inset = radius - std::sqrt(radius * radius - y * y);
+				const int x = static_cast<int>(inset);
+				const auto edge = BlendColors(color, base, static_cast<BYTE>((inset - x) * 255));
+				for (LONG line : { rect.top + row, rect.bottom - row - 1 })
+				{
+					RECT span{ rect.left + x, line, rect.right - x, line + 1 };
+					::SetDCBrushColor(dc, color);
+					::FillRect(dc, &span, brush);
+					::SetDCBrushColor(dc, edge);
+					RECT left{ span.left, line, span.left + 1, line + 1 };
+					RECT right{ span.right - 1, line, span.right, line + 1 };
+					::FillRect(dc, &left, brush);
+					::FillRect(dc, &right, brush);
+				}
+			}
+		};
+		if (width > 0 && stroke != fill)
+		{
+			layer(stroke, surround, diameter / 2);
+			::InflateRect(&rect, -width, -width);
+			layer(fill, stroke, diameter / 2 - width);
+		}
+		else
+		{
+			layer(fill, surround, diameter / 2);
+		}
+		::SetDCBrushColor(dc, previous);
 	}
 
 	static LRESULT CALLBACK TrackButton(HWND button, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR)
@@ -154,11 +197,11 @@ struct DialogStyle
 		const COLORREF ink = primary ? onAccent : active ? accent : disabled || glyph ? muted : foreground;
 		RECT rect = item.rcItem;
 		::FillRect(dc, &rect, glyph ? field.m_hBrush : background.m_hBrush);
-		RoundBox(dc, rect, fill, stroke, focused ? Px(2) : 1, Px(10));
+		RoundBox(dc, rect, fill, stroke, focused ? Px(2) : 1, Px(10), glyph ? input : surface);
 		if (primary && (focused || hot || down))
 		{
 			::InflateRect(&rect, -Px(3), -Px(3));
-			RoundBox(dc, rect, down ? onAccent : accent, focused || hot ? onAccent : accent, 1, Px(6));
+			RoundBox(dc, rect, down ? onAccent : accent, focused || hot ? onAccent : accent, 1, Px(6), accent);
 		}
 
 		std::array<wchar_t, 160> caption{};

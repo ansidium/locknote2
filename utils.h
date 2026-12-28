@@ -80,29 +80,15 @@ namespace Utils
 		return ::MessageBox(hWnd, text.c_str(), WSTR(IDR_MAINFRAME).c_str(), uType);
 	}
 
-	inline std::string Quote(const std::string& strText)
+	inline bool HasExtension(std::string_view path, std::string_view extension)
 	{
-		return std::string("\"") + strText + std::string("\"");
+		return path.size() >= extension.size() && std::equal(extension.rbegin(), extension.rend(), path.rbegin(),
+			[](unsigned char lhs, unsigned char rhs) { return std::tolower(lhs) == std::tolower(rhs); });
 	}
 
-	// lower a std::string. from https://en.cppreference.com/w/cpp/string/byte/tolower
-	inline std::string str_tolower(std::string s)
+	inline bool IsPlainTextPath(const std::string& path)
 	{
-		std::transform(s.begin(), s.end(), s.begin(),
-			[](unsigned char c) { return static_cast<unsigned char>(std::tolower(c)); }
-		);
-		return s;
-	}
-
-	inline bool HasExtension(const std::string& path, const std::string& extension)
-	{
-		if (path.size() < extension.size())
-		{
-			return false;
-		}
-
-		const std::string pathExtension = str_tolower(path.substr(path.size() - extension.size()));
-		return pathExtension == str_tolower(extension);
+		return LockNote::Core::FileDocumentService::HasPlainTextExtension(utf8_to_wstring(path));
 	}
 
 	inline bool TryParseInt(const std::string& value, int& out)
@@ -206,85 +192,6 @@ namespace Utils
 			strText = reinterpret_cast<char*>(arrayBuffer.data());
 		}
 		return bResult;
-	}
-
-	inline bool ReadWholeFile(const std::wstring& path, std::string& text)
-	{
-		text.clear();
-		FILE* f = nullptr;
-		const errno_t err = _wfopen_s(&f, path.c_str(), L"rb");
-		if (err != 0 || f == nullptr)
-		{
-			return false;
-		}
-
-		if (_fseeki64(f, 0, SEEK_END) != 0)
-		{
-			fclose(f);
-			return false;
-		}
-
-		const __int64 fileSize = _ftelli64(f);
-		if (fileSize < 0 || fileSize > static_cast<__int64>(LockNote::Core::CryptoService::MaxSupportedPlaintextBytes()) || _fseeki64(f, 0, SEEK_SET) != 0)
-		{
-			fclose(f);
-			return false;
-		}
-
-		text.resize(static_cast<size_t>(fileSize), '\0');
-		if (fileSize > 0)
-		{
-			const size_t readCount = fread(text.data(), sizeof(char), text.size(), f);
-			if (readCount != text.size())
-			{
-				fclose(f);
-				return false;
-			}
-		}
-
-		fclose(f);
-		return true;
-	}
-
-	inline bool WriteWholeFileWithFlush(const std::wstring& path, const std::string& text)
-	{
-		HANDLE hFile = ::CreateFileW(
-			path.c_str(),
-			GENERIC_WRITE,
-			0,
-			nullptr,
-			CREATE_ALWAYS,
-			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-			nullptr);
-		if (hFile == INVALID_HANDLE_VALUE)
-		{
-			return false;
-		}
-
-		bool result = true;
-		size_t remaining = text.size();
-		const char* cursor = text.data();
-		while (remaining > 0)
-		{
-			const DWORD chunk = static_cast<DWORD>((std::min)(remaining, static_cast<size_t>((std::numeric_limits<DWORD>::max)())));
-			DWORD written = 0;
-			if (!::WriteFile(hFile, cursor, chunk, &written, nullptr) || written != chunk)
-			{
-				result = false;
-				break;
-			}
-			cursor += written;
-			remaining -= written;
-		}
-		if (result && !::FlushFileBuffers(hFile))
-		{
-			result = false;
-		}
-		if (!::CloseHandle(hFile))
-		{
-			result = false;
-		}
-		return result;
 	}
 
 	inline bool GetFullPathAndDirectory(const std::wstring& targetPath, std::wstring& targetFullPath, std::wstring& targetDirectory)
@@ -455,49 +362,24 @@ namespace Utils
 		return true;
 	}
 
-	inline bool LoadTextFromFile(const std::string& path, std::string& text, std::string& password)
+	inline bool LoadTextFromFile(const std::string& path, std::string& text)
 	{
-		password.clear();
-		return HasExtension(path, ".txt") && ReadWholeFile(utf8_to_wstring(path), text) &&
-			wstring_to_utf8(utf8_to_wstring(text)) == text;
+		if (!IsPlainTextPath(path))
+		{
+			text.clear();
+			return false;
+		}
+		auto imported = LockNote::Core::FileDocumentService::ImportPlainText(utf8_to_wstring(path));
+		text = std::move(imported.documentText);
+		return imported.succeeded;
 	}
 
 	inline bool SaveTextToFile(const std::string& path, const std::string& text, std::string& password, HWND hWnd = 0, LPLOCKNOTEWINTRAITS wintraits = nullptr,
 		bool useDarkTheme = false, std::optional<FileVersion>* runningVersion = nullptr, bool allowOverwrite = false)
 	{
-		if (!runningVersion && HasExtension(path, ".txt"))
+		if (!runningVersion && IsPlainTextPath(path))
 		{
-			const std::wstring widePath = utf8_to_wstring(path);
-			if (widePath.empty())
-			{
-				return false;
-			}
-
-			std::wstring targetFullPath;
-			std::wstring targetDirectory;
-			if (!GetFullPathAndDirectory(widePath, targetFullPath, targetDirectory))
-			{
-				return false;
-			}
-
-			std::wstring tempPath;
-			if (!CreateTempSiblingPath(targetDirectory, tempPath))
-			{
-				return false;
-			}
-
-			std::string verifyText;
-			const bool saved =
-				WriteWholeFileWithFlush(tempPath, text) &&
-				ReadWholeFile(tempPath, verifyText) &&
-				verifyText == text &&
-				ReplaceFileWithTemp(tempPath, targetFullPath);
-			if (!saved)
-			{
-				::DeleteFileW(tempPath.c_str());
-				return false;
-			}
-			return true;
+			return LockNote::Core::FileDocumentService::ExportPlainText(utf8_to_wstring(path), text).succeeded;
 		}
 
 		if (!runningVersion && !HasExtension(path, ".exe"))

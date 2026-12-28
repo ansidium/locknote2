@@ -126,6 +126,7 @@ function Get-PlatformToolsetArgs {
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
+    $requestedVcpkg = $env:VCPKG_ROOT
     $shouldImportVs = -not (Test-BuildEnvironment) -or
         $Profile -eq "EnterpriseStaticAnalysis" -or
         -not [string]::IsNullOrWhiteSpace($VisualStudioPath)
@@ -138,7 +139,7 @@ try {
             $vsPath = & $vswhere -latest -products $product -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.ATL -property installationPath | Select-Object -First 1
         }
         if ([string]::IsNullOrWhiteSpace($vsPath)) {
-            throw "No suitable Visual Studio installation was found."
+            throw "Install Visual Studio with Desktop development with C++, MSVC x86/x64, ATL and the Windows SDK."
         }
         Import-VsDevCmdEnvironment -InstallationPath $vsPath -Arch $VsArch -HostArch $VsHostArch
     }
@@ -146,10 +147,18 @@ try {
     if (-not (Test-BuildEnvironment)) {
         throw "msbuild.exe and cl.exe were not found. Run from a Visual Studio Developer PowerShell prompt or let this script import Visual Studio via vswhere."
     }
-    $platformToolsetArgs = Get-PlatformToolsetArgs -RequestedPlatformToolset $PlatformToolset
-    if ($env:VCPKG_ROOT -and (Test-Path -LiteralPath "$env:VCPKG_ROOT\vcpkg.exe")) {
-        $env:VcpkgRoot = $env:VCPKG_ROOT
+    $platformToolsetArgs = @(Get-PlatformToolsetArgs -RequestedPlatformToolset $PlatformToolset)
+    # VsDevCmd may replace a user-supplied vcpkg with its bundled copy.
+    $vcpkg = if ($requestedVcpkg) { $requestedVcpkg } elseif ($env:VCPKG_ROOT) { $env:VCPKG_ROOT }
+        else { Join-Path $env:VSINSTALLDIR 'VC\vcpkg' }
+    $integration = Join-Path $vcpkg 'scripts\buildsystems\msbuild\vcpkg'
+    foreach ($path in @((Join-Path $vcpkg 'vcpkg.exe'), "$integration.props", "$integration.targets")) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw "Missing $path. Install the Visual Studio vcpkg component or set VCPKG_ROOT to a bootstrapped checkout."
+        }
     }
+    $env:VCPKG_ROOT = (Resolve-Path -LiteralPath $vcpkg).Path
+    $platformToolsetArgs += "/p:VcpkgRoot=$env:VCPKG_ROOT", "/p:VCLibPackagePath=$integration"
 
     Invoke-Step -Name "Resource text sanity" -Action {
         & "$PSScriptRoot\check-resource-text.ps1"

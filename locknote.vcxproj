@@ -245,7 +245,8 @@
     <ClInclude Include="AboutDlg.h" />
     <ClInclude Include="DialogStyle.h" />
     <ClInclude Include="aeslayer.h" />
-    <ClInclude Include="locknoteView.h" />
+    <ClInclude Include="MarkdownPreview.h" />
+    <ClInclude Include="TextImport.h" />
     <ClInclude Include="MainFrm.h" />
     <ClInclude Include="PasswordDlg.h" />
     <ClInclude Include="resource.h" />

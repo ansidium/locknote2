@@ -192,6 +192,72 @@ namespace
 		return directory;
 	}
 
+	void TestPlainTextImport(int& failures)
+	{
+		using LockNote::Core::FileDocumentService;
+		using namespace std::string_view_literals;
+
+		const std::wstring directory = MakeTempDirectory();
+		if (directory.empty())
+		{
+			Expect(false, "create TXT test directory", failures);
+			return;
+		}
+		const auto path = directory + L"\\\u0417\u0430\u043C\u0435\u0442\u043A\u0430.TxT";
+		const auto check = [&](const char* name, std::string_view source, std::optional<std::string_view> expected,
+			UINT fallback = CP_ACP) {
+			const HANDLE file = ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+				FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (file == INVALID_HANDLE_VALUE)
+			{
+				Expect(false, name, failures);
+				return;
+			}
+			DWORD written{};
+			const bool ready = ::WriteFile(file, source.data(), static_cast<DWORD>(source.size()), &written, nullptr)
+				&& written == source.size();
+			::CloseHandle(file);
+			const auto imported = FileDocumentService::ImportPlainText(path, fallback);
+			const auto original = FileDocumentService::ReadAllText(path);
+			Expect(ready && original.succeeded && original.documentText == source &&
+				imported.succeeded == expected.has_value() &&
+				imported.documentText == expected.value_or(""sv), name, failures);
+		};
+
+		constexpr auto sample = "\xD0\xAF\xF0\x9F\x98\x80\r\n"sv; // Cyrillic, a surrogate pair and CRLF.
+		check("UTF-8 without BOM takes precedence over ANSI", sample, sample, 1251);
+		check("UTF-8 BOM stripped once", "\xEF\xBB\xBF\xEF\xBB\xBFx"sv, "\xEF\xBB\xBFx"sv);
+		check("UTF-16LE BOM", "\xFF\xFE\x2F\x04\x3D\xD8\x00\xDE\r\0\n\0"sv, sample);
+		check("UTF-16BE BOM", "\xFE\xFF\x04\x2F\xD8\x3D\xDE\x00\0\r\0\n"sv, sample);
+		check("Windows-1251 fallback", "\xCF\xF0\xE8\xE2\xE5\xF2"sv,
+			"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82"sv, 1251);
+		check("empty TXT", ""sv, ""sv);
+		check("UTF-16 BOM only", "\xFE\xFF"sv, ""sv);
+		check("invalid tagged UTF-8 rejected before ANSI", "\xEF\xBB\xBF\xFF"sv, std::nullopt, 1251);
+		check("malformed UTF-8 with UTF-8 ACP", "\xC0\xAF"sv, std::nullopt, CP_UTF8);
+		check("unpaired UTF-16 surrogate rejected", "\xFF\xFE\x00\xD8"sv, std::nullopt);
+		check("truncated UTF-16 rejected", "\xFE\xFF\x12"sv, std::nullopt);
+		check("UTF-32 BOM not mistaken for UTF-16", "\xFF\xFE\x00\x00\x41\0\0\0"sv, std::nullopt);
+		check("embedded NUL rejected", "abc\0def"sv, std::nullopt);
+
+		const auto exported = FileDocumentService::ExportPlainText(path, std::string(sample));
+		const auto rejected = FileDocumentService::ExportPlainText(path, "\xff");
+		const auto original = FileDocumentService::ReadAllText(path);
+		Expect(exported.succeeded && !rejected.succeeded && original.succeeded && original.documentText == sample,
+			"TXT export preserves UTF-8 bytes and invalid export leaves the file unchanged", failures);
+		const auto markdown = directory + L"\\notes.MD";
+		const std::string heading = "# " + std::string(sample);
+		const auto savedMd = FileDocumentService::ExportPlainText(markdown, heading);
+		const auto openedMd = FileDocumentService::ImportPlainText(markdown);
+		Expect(savedMd.succeeded && openedMd.succeeded && openedMd.documentText == heading,
+			"Markdown imports and exports as ordinary UTF-8 text", failures);
+		::DeleteFileW(markdown.c_str());
+		Expect(!FileDocumentService::ExportPlainText(directory + L"\\note.ln2", "example").succeeded,
+			"plain export cannot overwrite encrypted notes", failures);
+		::DeleteFileW(path.c_str());
+		::RemoveDirectoryW(directory.c_str());
+	}
+
 	std::wstring ToExtendedPath(const std::wstring& path)
 	{
 		if (path.rfind(LR"(\\?\)", 0) == 0)
@@ -411,6 +477,15 @@ int RunAesTests();
 int main()
 {
 	int failures = RunAesTests();
+	TestPlainTextImport(failures);
+#ifndef _DEBUG
+	// Produced with the Release AESLayer from steganos-oss/locknote2@4d5aef9.
+	const auto original = LockNote::Core::CryptoService::DecryptFromHex(
+		"A7E23FF5B5BA642DC0A8FD7A793EAE58ECB3CF31608690759319C757BD9CC1FD"
+		"CE0661047BC736B83DA50902BAD8C89B40E13505E120D94524365272AF4C7624"
+		"06FBC415055104422479EB88A993F9BD362E0A164EBC3A5DD121DC749FC10A10", "compatibility test");
+	Expect(original.succeeded && original.value == "Legacy LockNote sample", "upstream EXE payload", failures);
+#endif
 	Expect(RoundTripHex(LockNote::Core::KdfMode::Scrypt), "core hex roundtrip with scrypt", failures);
 	Expect(RoundTripHex(LockNote::Core::KdfMode::Pbkdf2Sha256), "core hex roundtrip with PBKDF2-SHA256", failures);
 	Expect(WrongPasswordIsRejected(), "wrong password rejected without plaintext", failures);
