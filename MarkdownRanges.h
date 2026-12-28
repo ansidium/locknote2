@@ -101,9 +101,8 @@ namespace LockNote::Markdown
 
 			int pop()
 			{
-				const auto child = stack.back();
+				if (stack.size() > 1) stack[stack.size() - 2].include(stack.back());
 				stack.pop_back();
-				if (!stack.empty()) stack.back().include(child);
 				return ranges.size() > MaxRanges;
 			}
 
