@@ -213,6 +213,24 @@ struct DialogStyle
 	{
 		switch (msg)
 		{
+		case WM_GETDLGCODE:
+			// BS_OWNERDRAW hides the push-button type from the dialog manager.
+			// Route Enter to the focused button instead of the default action.
+			if (wParam == VK_RETURN)
+				return ::DefSubclassProc(button, msg, wParam, lParam) | DLGC_WANTMESSAGE;
+			break;
+		case WM_KEYDOWN:
+			if (wParam == VK_RETURN)
+			{
+				if (!(lParam & (1L << 30)) && ::IsWindowEnabled(button))
+					::SendMessageW(::GetParent(button), WM_COMMAND, MAKEWPARAM(::GetDlgCtrlID(button), BN_CLICKED),
+						reinterpret_cast<LPARAM>(button));
+				return 0;
+			}
+			break;
+		case WM_CHAR:
+			if (wParam == VK_RETURN) return 0;
+			break;
 		case WM_MOUSEMOVE:
 			// Captured buttons still receive moves outside their bounds.
 			if (InsideButton(button, lParam) && BeginTrackingLeave(button))

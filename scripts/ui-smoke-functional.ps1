@@ -964,6 +964,20 @@ function Test-FindInteraction {
     Send-Command $Frame $Ids.FindPanelCloseButton
 }
 
+function Test-EnterOnCancel {
+    param([IntPtr]$Dialog, [IntPtr]$Frame)
+    $native = [LockNote2FunctionalSmokeNative]
+    $cancel = Get-ChildById $Dialog $Ids.IDCANCEL
+    for ($i = 0; $i -lt 6; $i++) {
+        $focus = (Get-InputState $Dialog).Focus
+        if ($focus -eq $cancel) { break }
+        Post-ControlKey $focus Tab
+        Assert-UiTransition { (Get-InputState $Dialog).Focus -ne $focus } "Tab did not advance in the dialog."
+    }
+    Post-ControlKey $cancel Return
+    Assert-UiTransition { -not $native::IsWindowVisible($Dialog) -and $native::IsWindowEnabled($Frame) } "Enter on Cancel did not dismiss the dialog."
+}
+
 function Test-PaletteInteraction {
     param([int]$ProcessId, [IntPtr]$Frame, [string]$ShotPrefix)
     $native = [LockNote2FunctionalSmokeNative]
@@ -1001,6 +1015,17 @@ function Test-PaletteInteraction {
     Test-ButtonGesture $cancel "Palette Cancel"
     Post-ControlKey (Get-InputState $palette).Focus Escape
     Assert-UiTransition { -not $native::IsWindowVisible($palette) -and $native::IsWindowEnabled($Frame) } "Escape did not dismiss the command palette."
+
+    # BS_OWNERDRAW previously sent Enter on Cancel to the default command.
+    Post-Command $Frame $Ids.ID_VIEW_COMMAND_PALETTE
+    $palette = Wait-TestDialog $ProcessId $Ids.IDC_COMMAND_PALETTE_SEARCH
+    $search = Get-ChildById $palette $Ids.IDC_COMMAND_PALETTE_SEARCH
+    Set-WindowTextValue $search "Find"
+    Assert-True ($native::IsWindowEnabled((Get-ChildById $palette $Ids.IDOK))) "Missing command in the palette."
+    Test-EnterOnCancel $palette $Frame
+    # The palette posts its command to the frame. Let the queue drain before checking Find.
+    Start-Sleep -Milliseconds 180
+    Assert-True (-not $native::IsWindowVisible((Get-ChildById $Frame $Ids.FindPanelFindEdit))) "Enter on Cancel executed Find."
 }
 
 function Test-PasswordInteraction {
@@ -1019,10 +1044,10 @@ function Test-PasswordInteraction {
     Assert-UiTransition {
         (Get-ControlState $first $native::EM_GETPASSWORDCHAR) -eq 0 -and (Get-WindowTextValue $reveal) -ne $hiddenLabel
     } "Space did not reveal the empty field and update its accessible label."
-    Post-ControlKey $reveal Space
+    Post-ControlKey $reveal Return
     Assert-UiTransition {
         (Get-ControlState $first $native::EM_GETPASSWORDCHAR) -ne 0 -and (Get-WindowTextValue $reveal) -eq $hiddenLabel
-    } "Space did not restore password masking and the original label."
+    } "Enter did not restore password masking and the original label."
     Post-ControlKey $reveal Tab
     Assert-UiTransition { (Get-InputState $dialog).Focus -eq $second } "Tab did not reach the confirmation field."
     Test-ButtonGesture $reveal "Password reveal"
@@ -1034,6 +1059,9 @@ function Test-PasswordInteraction {
     Test-ButtonGesture (Get-ChildById $dialog $Ids.IDCANCEL) "Password Cancel"
     Post-ControlKey (Get-InputState $dialog).Focus Escape
     Assert-UiTransition { -not $native::IsWindowVisible($dialog) -and $native::IsWindowEnabled($Frame) } "Escape did not dismiss the password dialog."
+    Post-Command $Frame $Ids.ID_FILE_SAVE
+    $dialog = Wait-TestDialog $ProcessId $Ids.IDC_PASSWORD1
+    Test-EnterOnCancel $dialog $Frame
     Assert-True ((Get-EditText $Editor) -ceq $before) "Cancelling password creation changed the note."
 }
 
@@ -1064,9 +1092,9 @@ function Test-PasswordDialogTheme {
         Test-FindInteraction $themeProcess.Id $themeHwnd $themeEditor $prefix $openKey
         Add-StepResult "find-interaction-$suffix" "passed" "Tab through Find, $openKey to open options, Down, two-stage Escape, focus return and nine cancelled presses."
         Test-PaletteInteraction $themeProcess.Id $themeHwnd $prefix
-        Add-StepResult "palette-interaction-$suffix" "passed" "Arrow and page navigation, empty state, cancelled press and Escape."
+        Add-StepResult "palette-interaction-$suffix" "passed" "Arrow and page navigation, empty state, cancelled press, Enter on Cancel and Escape."
         Test-PasswordInteraction $themeProcess.Id $themeHwnd $themeEditor
-        Add-StepResult "password-interaction-$suffix" "passed" "Tab, Space, masking, cancelled presses and Escape preserved the note."
+        Add-StepResult "password-interaction-$suffix" "passed" "Tab, Space, Enter, masking, cancelled presses and Escape preserved the note."
         Post-Command -Hwnd $themeHwnd -CommandId $Ids.ID_FILE_SAVE
         [void](Enter-PasswordDialog -ProcessId $themeProcess.Id -Password "LockNote2ThemeSmoke!" -DualInput -ScreenshotPath $ScreenshotPath)
         Add-StepResult -Name ("password-dialog-{0}" -f $ThemeName.ToLowerInvariant()) -Status "passed" -Details "Password dialog uses an icon reveal button and renders in $ThemeName theme."
